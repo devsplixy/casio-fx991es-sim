@@ -162,17 +162,73 @@ enum UserEvent {
     Show,
 }
 
+// The OS cursor is the only trustworthy absolute pointer position. WebView2 can
+// report screenX relative to the page when its cached window position is stale,
+// and moving the window while reading those coordinates feeds back into visible
+// jitter. Pens drive the system cursor, so GetCursorPos follows them too. The
+// pointer-event coordinates remain only as a fallback on platforms without one.
+struct DragState {
+    origin: PhysicalPosition<i32>,
+    cursor_start: Option<PhysicalPosition<i32>>,
+    pointer_start: Option<PhysicalPosition<i32>>,
+    pointer_latest: Option<PhysicalPosition<i32>>,
+    last_pos: Option<PhysicalPosition<i32>>,
+}
+
+const DRAG_TICK: std::time::Duration = std::time::Duration::from_millis(8);
+
+fn update_drag(window: &Window, state: &mut DragState) {
+    let delta = if let Some(start) = state.cursor_start {
+        cursor_position().and_then(|now| drag_delta(Some(start), Some(now)))
+    } else {
+        drag_delta(state.pointer_start, state.pointer_latest)
+    };
+
+    if let Some((dx, dy)) = delta {
+        let target = PhysicalPosition::new(state.origin.x + dx, state.origin.y + dy);
+        if state.last_pos != Some(target) {
+            move_window_to(window, target.x, target.y);
+            state.last_pos = Some(target);
+        }
+    }
+}
+
+fn msg_point(msg: &Value) -> Option<PhysicalPosition<i32>> {
+    let x = msg.get("x").and_then(Value::as_f64)?;
+    let y = msg.get("y").and_then(Value::as_f64)?;
+    Some(PhysicalPosition::new(x.round() as i32, y.round() as i32))
+}
+
+fn drag_delta(
+    from: Option<PhysicalPosition<i32>>,
+    to: Option<PhysicalPosition<i32>>,
+) -> Option<(i32, i32)> {
+    let from = from?;
+    let to = to?;
+    Some((to.x - from.x, to.y - from.y))
+}
+
 fn ownership_preconfirmed() -> bool {
     cfg!(feature = "installed")
 }
 
 #[cfg(test)]
 mod tests {
-    use super::ownership_preconfirmed;
+    use super::{drag_delta, ownership_preconfirmed};
+    use tao::dpi::PhysicalPosition;
 
     #[test]
     fn ownership_preconfirmation_matches_build_feature() {
         assert_eq!(ownership_preconfirmed(), cfg!(feature = "installed"));
+    }
+
+    #[test]
+    fn drag_delta_is_relative_to_the_anchor() {
+        let start = PhysicalPosition::new(500, 500);
+        let now = PhysicalPosition::new(510, 496);
+        assert_eq!(drag_delta(Some(start), Some(now)), Some((10, -4)));
+        assert_eq!(drag_delta(None, Some(now)), None);
+        assert_eq!(drag_delta(Some(start), None), None);
     }
 }
 
@@ -273,11 +329,25 @@ fn main() -> wry::Result<()> {
     });
 
     let mut pinned = false;
+    let mut drag_state: Option<DragState> = None;
 
     event_loop.run(move |event, _, control_flow| {
-        *control_flow = ControlFlow::Wait;
+        // While dragging, wake on a steady timer and sample the live cursor.
+        // Relying on pointermove delivery made the window stutter and fall
+        // behind because moving a transparent window floods the event loop.
+        *control_flow = if drag_state.is_some() {
+            ControlFlow::WaitUntil(std::time::Instant::now() + DRAG_TICK)
+        } else {
+            ControlFlow::Wait
+        };
 
         match event {
+            Event::NewEvents(_) => {
+                if let Some(state) = drag_state.as_mut() {
+                    update_drag(&window, state);
+                }
+            }
+
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
                 ..
@@ -294,8 +364,40 @@ fn main() -> wry::Result<()> {
 
                 match cmd {
                     "ready" => window.set_visible(true),
-                    "drag" => {
-                        let _ = window.drag_window();
+                    "drag" | "dragStart" => {
+                        // Anchor the window to the live cursor. Pointer-event
+                        // coordinates are only a fallback for platforms without
+                        // a system cursor.
+                        let origin = window
+                            .outer_position()
+                            .unwrap_or(PhysicalPosition::new(0, 0));
+                        let pointer = msg_point(&msg)
+                            .filter(|p| p.x != 0 || p.y != 0);
+                        drag_state = Some(DragState {
+                            origin,
+                            cursor_start: cursor_position(),
+                            pointer_start: pointer,
+                            pointer_latest: pointer,
+                            last_pos: Some(origin),
+                        });
+                        *control_flow =
+                            ControlFlow::WaitUntil(std::time::Instant::now() + DRAG_TICK);
+                    }
+                    "dragMove" => {
+                        if let Some(state) = drag_state.as_mut() {
+                            if let Some(point) = msg_point(&msg)
+                                .filter(|p| p.x != 0 || p.y != 0)
+                            {
+                                state.pointer_latest = Some(point);
+                                if state.pointer_start.is_none() {
+                                    state.pointer_start = Some(point);
+                                }
+                            }
+                        }
+                    }
+                    "dragEnd" => {
+                        drag_state = None;
+                        *control_flow = ControlFlow::Wait;
                     }
                     "minimize" => window.set_minimized(true),
                     "close" => *control_flow = ControlFlow::Exit,
@@ -365,6 +467,50 @@ fn reply(webview: &wry::WebView, id: &Value, payload: Value) {
     }
     let script = format!("window.__ipcReply && window.__ipcReply({value});");
     let _ = webview.evaluate_script(&script);
+}
+
+#[cfg(target_os = "windows")]
+fn cursor_position() -> Option<PhysicalPosition<i32>> {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos;
+
+    let mut point = POINT { x: 0, y: 0 };
+    if unsafe { GetCursorPos(&mut point) } == 0 {
+        return None;
+    }
+    Some(PhysicalPosition::new(point.x, point.y))
+}
+
+#[cfg(not(target_os = "windows"))]
+fn cursor_position() -> Option<PhysicalPosition<i32>> {
+    None
+}
+
+#[cfg(target_os = "windows")]
+fn move_window_to(window: &Window, x: i32, y: i32) {
+    use tao::platform::windows::WindowExtWindows;
+    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
+    };
+
+    let hwnd = window.hwnd() as HWND;
+    unsafe {
+        SetWindowPos(
+            hwnd,
+            std::ptr::null_mut(),
+            x,
+            y,
+            0,
+            0,
+            SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE,
+        );
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn move_window_to(window: &Window, x: i32, y: i32) {
+    window.set_outer_position(PhysicalPosition::new(x, y));
 }
 
 #[cfg(target_os = "windows")]

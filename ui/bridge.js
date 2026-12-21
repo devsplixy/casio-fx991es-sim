@@ -64,14 +64,84 @@
 
   var solar = document.getElementById('solar-panel');
 
-  
-  document.addEventListener('mousedown', function (e) {
+  // Dragging runs on pointer events because the native modal move loop needs a
+  // held mouse button. Windows Ink pens release their synthetic button at
+  // unexpected times, which strands that loop; these commands instead track the
+  // live cursor and move the window directly.
+  var drag = null;
+
+  function screenPoint(e) {
+    var scale = window.devicePixelRatio || 1;
+    return {
+      x: Math.round((e.screenX || 0) * scale),
+      y: Math.round((e.screenY || 0) * scale)
+    };
+  }
+
+  function blocksDrag(target) {
+    if (!target || !target.closest) return false;
+    return !!(
+      target.closest('button') ||
+      target.closest('[data-key]') ||
+      target.closest('[data-shift-key]') ||
+      target.closest('#solar-panel') ||
+      target.closest('#ownership-gate') ||
+      target.closest('#calc-cover')
+    );
+  }
+
+  function endDrag(pointerId) {
+    if (!drag) return;
+    if (pointerId !== undefined && drag.id !== pointerId) return;
+    if (drag.pending) {
+      var point = drag.pending;
+      drag.pending = null;
+      post({ cmd: 'dragMove', x: point.x, y: point.y });
+    }
+    drag = null;
+    post({ cmd: 'dragEnd' });
+  }
+
+  document.addEventListener('pointerdown', function (e) {
     if (e.button !== 0) return;
-    if (e.target.closest('button') || e.target.closest('#solar-panel')) return;
-    post({ cmd: 'drag' });
+    if (e.isPrimary === false) return;
+    if (drag || blocksDrag(e.target)) return;
+    var point = screenPoint(e);
+    drag = { id: e.pointerId, lastMove: 0, pending: null };
+    post({ cmd: 'dragStart', x: point.x, y: point.y });
+    try { e.target.setPointerCapture(e.pointerId); } catch (err) {}
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
+
+  document.addEventListener('pointermove', function (e) {
+    if (!drag || drag.id !== e.pointerId) return;
+    var point = screenPoint(e);
+    var now = performance.now();
+    if (now - drag.lastMove < 8) {
+      drag.pending = point;
+      return;
+    }
+    drag.lastMove = now;
+    drag.pending = null;
+    post({ cmd: 'dragMove', x: point.x, y: point.y });
+  }, { passive: true });
+
+  document.addEventListener('pointerup', function (e) {
+    endDrag(e.pointerId);
   });
 
-  
+  document.addEventListener('pointercancel', function (e) {
+    endDrag(e.pointerId);
+  });
+
+  document.addEventListener('lostpointercapture', function (e) {
+    endDrag(e.pointerId);
+  });
+
+  window.addEventListener('blur', function () {
+    endDrag();
+  });
+
   
   document.addEventListener('keydown', function (e) {
     if (solar && document.activeElement === solar) {
