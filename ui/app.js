@@ -749,6 +749,25 @@
     scroller.scrollLeft = scroller.scrollWidth > scroller.clientWidth ? scroller.scrollWidth : 0;
   }
 
+  function keepCursorVisible() {
+    const wrap = dom.exprWrap;
+    const cursor = wrap.querySelector('.m-cursor');
+    if (!cursor) {
+      wrap.scrollLeft = wrap.scrollWidth;
+      return;
+    }
+    const left = cursor.offsetLeft;
+    const right = left + cursor.offsetWidth;
+    const viewLeft = wrap.scrollLeft;
+    const viewRight = viewLeft + wrap.clientWidth;
+    const pad = 8;
+    if (left < viewLeft + pad) {
+      wrap.scrollLeft = Math.max(0, left - pad);
+    } else if (right > viewRight - pad) {
+      wrap.scrollLeft = right - wrap.clientWidth + pad;
+    }
+  }
+
   function render() {
     const contrastAlpha = 0.55 + (state.settings.contrast / 10) * 0.45;
     document.documentElement.style.setProperty('--lcd-contrast', contrastAlpha.toFixed(2));
@@ -766,7 +785,7 @@
         dom.res.innerHTML = `<span class="lcd-res-value">${renderResultHTML()}</span>`;
       }
       fitResultLine();
-      dom.exprWrap.scrollLeft = dom.exprWrap.scrollWidth;
+      keepCursorVisible();
     } else {
       dom.expr.innerHTML = '';
       dom.res.innerHTML = '';
