@@ -2004,11 +2004,44 @@
   }
 
   
-  document.querySelectorAll('[data-key]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      handleKey(btn.getAttribute('data-key'));
+  // Pens and touch screens can deliver a tap as pointer events without a usable
+  // click, so keys activate on pointerup. Mice still activate through click;
+  // trusted clicks that follow a pen tap are ignored to avoid firing twice, while
+  // programmatic clicks (isTrusted === false) always run for the UI verifier.
+  const ACTIVATION_DEDUPE_MS = 500;
+
+  function flashKey(el) {
+    if (!el || !el.classList) return;
+    el.classList.add('is-pressed');
+    setTimeout(() => el.classList.remove('is-pressed'), 95);
+  }
+
+  function onActivate(el, activate, flash) {
+    let lastPointerTap = -Infinity;
+
+    el.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'mouse') return;
+      if (e.isPrimary === false) return;
+      if (e.button > 0) return;
+      lastPointerTap = performance.now();
+      if (flash) flashKey(el);
+      if (e.cancelable) e.preventDefault();
+      activate();
     });
+
+    el.addEventListener('click', (e) => {
+      if (e.isTrusted && performance.now() - lastPointerTap < ACTIVATION_DEDUPE_MS) {
+        e.preventDefault();
+        return;
+      }
+      e.preventDefault();
+      if (flash) flashKey(el);
+      activate();
+    });
+  }
+
+  document.querySelectorAll('[data-key]').forEach((btn) => {
+    onActivate(btn, () => handleKey(btn.getAttribute('data-key')), true);
   });
 
   
@@ -2018,7 +2051,7 @@
   dom.solar.addEventListener('mouseleave', () => {
     dom.lcd.classList.remove('solar-dim');
   });
-  dom.solar.addEventListener('click', () => {
+  onActivate(dom.solar, () => {
     if (state.isPoweringOff) return;
     playKeyClick(true);
     dom.lcd.classList.add('sleeping');
@@ -2026,7 +2059,7 @@
       if (window.casioWindow) window.casioWindow.minimize();
       setTimeout(() => dom.lcd.classList.remove('sleeping', 'solar-dim'), 350);
     }, 240);
-  });
+  }, false);
 
   window.addEventListener('focus', () => {
     dom.lcd.classList.remove('sleeping', 'solar-dim');
@@ -2069,11 +2102,10 @@
   }
 
   document.querySelectorAll('[data-shift-key]').forEach((el) => {
-    el.addEventListener('click', (e) => {
-      e.preventDefault();
+    onActivate(el, () => {
       state.shift = true;
       handleKey(el.getAttribute('data-shift-key'));
-    });
+    }, false);
   });
   render();
   init();
@@ -2120,11 +2152,11 @@
   }
 
   yes.addEventListener('pointerup', function (e) {
-    if (!e.isTrusted || e.button !== 0) return;
+    if (!e.isTrusted || e.button > 0) return;
     confirmOwnership();
   });
   no.addEventListener('pointerup', function (e) {
-    if (!e.isTrusted || e.button !== 0) return;
+    if (!e.isTrusted || e.button > 0) return;
     declineOwnership();
   });
 
