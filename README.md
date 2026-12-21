@@ -24,9 +24,14 @@ The engine is built in `JavaScript`, and the software is packaged using `Rust`.
 
 - Numbers and Numpad-Numbers both work.
 - `ON` to turn the calculator on, `SHIFT` + `AC` closes the calculator.
-- Arrows Work.
-- Size and contrast can be changed at SHIFT + SETUP.
-- No runtime folders (Webview) are created beside the executable.
+- Arrow keys work.
+- You can change the size and contrast in `SHIFT` + `SETUP`.
+- You can drag the calculator around the screen.
+- When you close the app, it does not leave WebView2 or runtime files behind.
+
+## Testing note
+
+Some checks were done with a real calculator before, but there is no promise that everything is 100% the same. Not every feature has been tested.
 
 ## Build from source
 
