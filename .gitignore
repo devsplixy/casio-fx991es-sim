@@ -1,6 +1,21 @@
-/target/
-/node_modules/
-/installer/build/
-/release/
-/ui/__*.html
-*.WebView2/
+# Ignore everything by default
+*
+
+# Allow Git to traverse directories (except Rust's build folder)
+!*/
+target/
+
+# Allow specific root files
+!.gitignore
+!Cargo.lock
+!Cargo.toml
+!LICENSE
+!README.md
+!TERMS.md
+!build.rs
+
+# Allow specific folders and everything inside them
+!assets/**
+!docs/**
+!src/**
+!ui/**
