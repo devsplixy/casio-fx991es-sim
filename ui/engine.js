@@ -1734,13 +1734,14 @@
         return makeNum(Number(value.toPrecision(digits)));
       }
       const x = asReal(a0), u = this.ctx.angleUnit;
-      checkTrigRange(x, u);
-      const ax = reduceTrigAngle(x, u);
-      const q = trigQuadrant(ax, u);
-      const symFor = (fn) => (this.ctx.wantSym ? exactTrig(fn, ax, u) : null);
-      if (name === 'sin') return makeNum(q === null ? Math.sin(toRad(ax, u)) : [0, 1, 0, -1][q], symFor('sin'));
-      if (name === 'cos') return makeNum(q === null ? Math.cos(toRad(ax, u)) : [1, 0, -1, 0][q], symFor('cos'));
-      if (name === 'tan') {
+      if (name === 'sin' || name === 'cos' || name === 'tan') {
+        // only check trig range here lol otherwise log(1e15) blows up
+        checkTrigRange(x, u);
+        const ax = reduceTrigAngle(x, u);
+        const q = trigQuadrant(ax, u);
+        const symFor = (fn) => (this.ctx.wantSym ? exactTrig(fn, ax, u) : null);
+        if (name === 'sin') return makeNum(q === null ? Math.sin(toRad(ax, u)) : [0, 1, 0, -1][q], symFor('sin'));
+        if (name === 'cos') return makeNum(q === null ? Math.cos(toRad(ax, u)) : [1, 0, -1, 0][q], symFor('cos'));
         if (q === 1 || q === 3) throw new Error('Math ERROR');
         const sym = symFor('tan');
         if (q !== null) return makeNum(0, sym);
