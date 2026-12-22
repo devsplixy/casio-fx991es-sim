@@ -1616,7 +1616,10 @@
           const base = asReal(evaluateSequence(n.base, this.ctx)), arg = asReal(evaluateSequence(n.arg, this.ctx));
           if (base <= 0 || base === 1 || arg <= 0) throw new Error('Math ERROR');
           const val = Math.log(arg) / Math.log(base);
-          return makeNum(val, Math.abs(val - Math.round(val)) < 1e-12 ? Sym.fromInt(Math.round(val)) : null);
+          const k = Math.round(val);
+          const sym = this.ctx.wantSym && Number.isSafeInteger(k) && Math.abs(val - k) < 1e-12 * Math.max(1, Math.abs(val))
+            ? Sym.fromInt(k) : null;
+          return makeNum(val, sym);
         }
         if (n.t === 'abs') {
           const b = evaluateSequence(n.body, this.ctx);
@@ -1766,10 +1769,12 @@
       if (name === 'tanh⁻¹') { if (x <= -1 || x >= 1) throw new Error('Math ERROR'); return makeNum(Math.atanh(x)); }
       if (name === 'log') {
         if (x <= 0) throw new Error('Math ERROR');
-        const k = Math.round(Math.log10(x));
-        const sym = this.ctx.wantSym && k > -1000 && k < 1000 && Math.abs(Math.pow(10, k) - x) < 1e-9 * Math.max(1, Math.abs(x))
+        const val = Math.log10(x);
+        const k = Math.round(val);
+        // gotta scale tol by abs(x) not max(1,x) or tiny stuff like 3.125e-10 snaps to -10
+        const sym = this.ctx.wantSym && k > -1000 && k < 1000 && Math.abs(Math.pow(10, k) - x) <= 1e-12 * Math.abs(x)
           ? Sym.fromInt(k) : null;
-        return makeNum(Math.log10(x), sym);
+        return makeNum(val, sym);
       }
       if (name === 'ln') { if (x <= 0) throw new Error('Math ERROR'); return makeNum(Math.log(x)); }
       throw new Error('Syntax ERROR');
