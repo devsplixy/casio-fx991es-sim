@@ -94,7 +94,7 @@
     varObjs: {},
 
     statType: 1,
-    statRows: [{ x: 0, y: 0, f: 1 }],
+    statRows: [],
     matrices: {
       MatA: E.Matrix.create(2, 2),
       MatB: E.Matrix.create(2, 2),
@@ -637,14 +637,19 @@
         row.forEach((val, ci) => {
           const active = actualR === r && ci === c;
           const blank = '<span class="eqn-slot">[&nbsp;&nbsp;&nbsp;&nbsp;]</span>';
-          const shown = ov.kind === 'EQN' && val === 0 && inputBuf === ''
-            ? (active ? '<span class="eqn-slot">[<span class="m-cursor"></span>&nbsp;&nbsp;&nbsp;]</span>' : blank)
-            : E.formatNumber(val, { ...state.settings, numFmt: 'Norm' });
+          const shown = val === null
+            ? ''
+            : (ov.kind === 'EQN' && val === 0 && inputBuf === ''
+              ? (active ? '<span class="eqn-slot">[<span class="m-cursor"></span>&nbsp;&nbsp;&nbsp;]</span>' : blank)
+              : E.formatNumber(val, { ...state.settings, numFmt: 'Norm' }));
           body += `<td class="${active ? 'active-cell' : ''}">${shown}</td>`;
         });
         body += '</tr>';
       });
-      const currentVal = inputBuf !== '' ? inputBuf + '_' : E.formatNumber(rows[r][c], state.settings);
+      const cellVal = rows[r][c];
+      const currentVal = inputBuf !== ''
+        ? inputBuf + '_'
+        : (cellVal === null ? '' : E.formatNumber(cellVal, state.settings));
       const hint = ov.kind === 'EQN' ? '[=]Solve' : '[AC]Calc';
       dom.overlay.innerHTML = `
         <div class="menu-title"><span>${escapeHTML(title)}</span><span>${hint}</span></div>
@@ -824,7 +829,12 @@
   function buildEvalCtx(wantSym = true) {
     let statRes = null;
     if (state.mode === 'STAT') {
-      try { statRes = E.Stat.compute(state.statType, state.statRows); } catch {}
+      try {
+        const rows = state.settings.statFreq
+          ? state.statRows
+          : state.statRows.map((p) => ({ ...p, f: 1 }));
+        statRes = E.Stat.compute(state.statType, rows);
+      } catch {}
     }
     return {
       mode: state.mode,
@@ -972,7 +982,7 @@
   
   function openStatTypeMenu() {
     state.mode = 'STAT';
-    const openData = (t) => { state.statType = t; openStatEditor(); };
+    const openData = (t) => { state.statType = t; state.statRows = []; openStatEditor(); };
     state.overlay = {
       type: 'menu',
       title: 'STAT Type',
@@ -989,6 +999,17 @@
     };
   }
 
+  function isStatRowEmpty(row) {
+    return row.every((v) => v === null);
+  }
+
+  function ensureStatTrailingRow(ov) {
+    if (ov.kind !== 'STAT' || ov.rows.length >= 80) return;
+    if (ov.rows.length === 0 || !isStatRowEmpty(ov.rows[ov.rows.length - 1])) {
+      ov.rows.push(ov.cols.map(() => null));
+    }
+  }
+
   function openStatEditor() {
     const is1Var = state.statType === 1;
     const cols = is1Var
@@ -998,7 +1019,7 @@
       if (is1Var) return state.settings.statFreq ? [p.x, p.f] : [p.x];
       return state.settings.statFreq ? [p.x, p.y, p.f] : [p.x, p.y];
     });
-    if (rows.length === 0) rows.push(cols.map((_, i) => (i === cols.length - 1 && state.settings.statFreq ? 1 : 0)));
+    if (rows.length < 80) rows.push(cols.map(() => null));
 
     state.overlay = {
       type: 'grid',
@@ -1010,10 +1031,19 @@
       c: 0,
       inputBuf: '',
       onSync: (gridRows) => {
-        state.statRows = gridRows.map((rw) => {
-          if (is1Var) return { x: rw[0], y: 0, f: state.settings.statFreq ? rw[1] : 1 };
-          return { x: rw[0], y: rw[1], f: state.settings.statFreq ? rw[2] : 1 };
-        });
+        // skip the blank bottom row so it doesn't sneak in as fake 0 data
+        state.statRows = gridRows
+          .filter((rw) => !isStatRowEmpty(rw))
+          .map((rw) => {
+            const x = Number.isFinite(rw[0]) ? rw[0] : 0;
+            if (is1Var) {
+              const f = state.settings.statFreq ? (Number.isFinite(rw[1]) ? rw[1] : 1) : 1;
+              return { x, y: 0, f };
+            }
+            const y = Number.isFinite(rw[1]) ? rw[1] : 0;
+            const f = state.settings.statFreq ? (Number.isFinite(rw[2]) ? rw[2] : 1) : 1;
+            return { x, y, f };
+          });
       }
     };
   }
@@ -1033,7 +1063,8 @@
         { key: '4', label: 'Var', action: () => openStatVarPicker('Var', [
           ['1', 'n', 'STAT:n'], ['2', 'x̄', 'STAT:xbar'],
           ['3', 'σx', 'STAT:sigX'], ['4', 'sx', 'STAT:sX'],
-          ['5', 'ȳ', 'STAT:ybar'], ['6', 'σy', 'STAT:sigY']
+          ['5', 'ȳ', 'STAT:ybar'], ['6', 'σy', 'STAT:sigY'],
+          ['7', 'sy', 'STAT:sY']
         ]) },
         { key: '5', label: 'Reg', action: () => openStatVarPicker('Reg', [
           ['1', 'A', 'STAT:A'], ['2', 'B', 'STAT:B'],
@@ -1314,7 +1345,7 @@
         } },
         { key: '2', label: 'Memory', action: () => {
           state.vars = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0, X: 0, Y: 0, M: 0 };
-          state.ans = 0; state.ansObj = null;
+          state.ans = 0; state.ansObj = null; state.statRows = [];
           state.overlay = null;
         } },
         { key: '3', label: 'All', action: () => {
@@ -1322,7 +1353,7 @@
           state.settings = { ...DEFAULT_SETTINGS, scale: keepScale };
           saveSettings(state.settings);
           state.vars = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0, X: 0, Y: 0, M: 0 };
-          state.ans = 0; state.ansObj = null; state.history = [];
+          state.ans = 0; state.ansObj = null; state.history = []; state.statRows = [];
           state.mode = 'COMP'; clearExpr(); state.overlay = null;
         } }
       ]
@@ -1525,7 +1556,13 @@
   function commitGridCell(ov) {
     if (ov.inputBuf !== '') {
       const n = Number(ov.inputBuf);
-      if (Number.isFinite(n)) ov.rows[ov.r][ov.c] = n;
+      if (Number.isFinite(n)) {
+        if (ov.kind === 'STAT' && isStatRowEmpty(ov.rows[ov.r])) {
+          ov.rows[ov.r] = ov.cols.map((cn) => (cn === 'FREQ' ? 1 : 0));
+        }
+        ov.rows[ov.r][ov.c] = n;
+        ensureStatTrailingRow(ov);
+      }
       ov.inputBuf = '';
       if (ov.onSync) ov.onSync(ov.rows);
     }
@@ -1596,7 +1633,14 @@
       }
       if (key === 'DEL') {
         if (ov.inputBuf.length > 0) ov.inputBuf = ov.inputBuf.slice(0, -1);
-        else { ov.rows[ov.r][ov.c] = 0; if (ov.onSync) ov.onSync(ov.rows); }
+        else if (ov.kind === 'STAT') {
+          if (!isStatRowEmpty(ov.rows[ov.r])) {
+            ov.rows.splice(ov.r, 1);
+            ensureStatTrailingRow(ov);
+            if (ov.r >= ov.rows.length) ov.r = ov.rows.length - 1;
+            if (ov.onSync) ov.onSync(ov.rows);
+          }
+        } else { ov.rows[ov.r][ov.c] = 0; if (ov.onSync) ov.onSync(ov.rows); }
         render();
         return true;
       }
@@ -1612,22 +1656,24 @@
       }
       if (key === 'UP') {
         commitGridCell(ov);
-        ov.r = Math.max(0, ov.r - 1);
+        ov.r = ov.kind === 'STAT' ? (ov.r + ov.rows.length - 1) % ov.rows.length : Math.max(0, ov.r - 1);
         render(); return true;
       }
       if (key === 'DOWN') {
         commitGridCell(ov);
-        if (ov.r + 1 < ov.rows.length) ov.r++;
-        else if (ov.kind === 'STAT' && ov.rows.length < 40) {
-          ov.rows.push(ov.cols.map((cn) => (cn === 'FREQ' ? 1 : 0)));
-          ov.r++;
-          if (ov.onSync) ov.onSync(ov.rows);
-        }
+        ov.r = ov.kind === 'STAT' ? (ov.r + 1) % ov.rows.length : Math.min(ov.rows.length - 1, ov.r + 1);
         render(); return true;
       }
       if (key === 'EQ') {
         const hadBuf = ov.inputBuf !== '';
         commitGridCell(ov);
+        if (ov.kind === 'STAT') {
+          if ((hadBuf || !isStatRowEmpty(ov.rows[ov.r])) && ov.r + 1 < ov.rows.length) {
+            ov.r++;
+          }
+          render();
+          return true;
+        }
         const atLastCell = ov.r === ov.rows.length - 1 && ov.c === ov.cols.length - 1;
         if (ov.kind === 'EQN' && (atLastCell || !hadBuf && atLastCell)) {
           solveCurrentEqn(ov);
@@ -1636,11 +1682,7 @@
         }
         if (ov.c + 1 < ov.cols.length) ov.c++;
         else if (ov.r + 1 < ov.rows.length) { ov.r++; ov.c = 0; }
-        else if (ov.kind === 'STAT' && ov.rows.length < 40) {
-          ov.rows.push(ov.cols.map((cn) => (cn === 'FREQ' ? 1 : 0)));
-          ov.r++; ov.c = 0;
-          if (ov.onSync) ov.onSync(ov.rows);
-        } else if (ov.kind === 'EQN') {
+        else if (ov.kind === 'EQN') {
           solveCurrentEqn(ov);
         }
         render(); return true;

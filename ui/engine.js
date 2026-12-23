@@ -1028,7 +1028,13 @@
   const Stat = {
     compute(type, rows) {
       const pts = rows.filter((r) => r.f > 0 && Number.isFinite(r.x));
-      if (pts.length === 0) throw new Error('Math ERROR');
+      if (pts.length === 0) {
+        return {
+          type, n: 0, sx: 0, sx2: 0, sy: 0, sy2: 0, sxy: 0, sx3: 0, sx2y: 0, sx4: 0,
+          xbar: NaN, sigX: NaN, sX: NaN, ybar: NaN, sigY: NaN, sY: NaN,
+          minX: NaN, maxX: NaN, minY: NaN, maxY: NaN, A: NaN, B: NaN, C: NaN, r: NaN
+        };
+      }
       let n = 0, sx = 0, sx2 = 0, sy = 0, sy2 = 0, sxy = 0, sx3 = 0, sx2y = 0, sx4 = 0;
       let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
       for (const p of pts) {
