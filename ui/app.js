@@ -172,12 +172,14 @@
     state.histIdx = -1;
   }
 
-  function insertNode(node, enterSlot = null) {
+  function insertNode(node, enterSlot = null, allowContinue = true) {
     if (state.justEvaluated) {
       const isContOp =
-        (node.t === 'tok' && ['+', '−', '×', '÷', 'P', 'C', 'Dot', 'and', 'or', 'xor', 'xnor', '!', '%', '►r∠θ', '►a+bi'].includes(node.v)) ||
-        (node.t === 'tok' && node.v.startsWith('CONV:')) ||
-        node.t === 'sup';
+        allowContinue && (
+          (node.t === 'tok' && ['+', '−', '×', '÷', 'P', 'C', 'Dot', 'and', 'or', 'xor', 'xnor', '!', '%', '►r∠θ', '►a+bi'].includes(node.v)) ||
+          (node.t === 'tok' && node.v.startsWith('CONV:')) ||
+          node.t === 'sup'
+        );
       const ansTok = state.mode === 'MATRIX' ? 'MatAns' : state.mode === 'VECTOR' ? 'VctAns' : 'Ans';
       clearExpr();
       if (isContOp) {
@@ -1953,7 +1955,7 @@
       case 'POW': insertNode({ t: 'sup', exp: [] }, 'exp'); break;
       case 'LOG': insertNode({ t: 'tok', v: 'log(' }); break;
       case 'LN': insertNode({ t: 'tok', v: 'ln(' }); break;
-      case 'NEG': insertNode({ t: 'tok', v: '−' }); break;
+      case 'NEG': insertNode({ t: 'tok', v: '−' }, null, false); break;
       case 'DMS':
         if (state.justEvaluated && state.resultObj && state.resultObj.kind === 'num') {
           state.showDMS = !state.showDMS;
