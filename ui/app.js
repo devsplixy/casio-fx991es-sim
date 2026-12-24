@@ -514,7 +514,9 @@
     dom.indIo.textContent = state.settings.ioMode === 'Math' ? 'Math' : 'Line';
     dom.indIo.classList.toggle('on', state.mode !== 'BASE-N');
 
-    const arrows = state.history.length > 0 ? '▲▼' : '';
+    const hasScroll = state.history.length > 0 ||
+      Boolean(state.overlay && ['grid', 'table', 'eqnRes', 'matRes'].includes(state.overlay.type));
+    const arrows = hasScroll ? '▲▼' : '';
     dom.indArrows.textContent = arrows;
     dom.indArrows.classList.toggle('on', Boolean(arrows));
     dom.indDisp.classList.toggle('on', Boolean(state.overlay && state.overlay.type === 'eqnRes'));
@@ -579,7 +581,8 @@
     dom.lcd.classList.remove('boot-off');
     dom.overlay.classList.remove('boot-off');
     const ov = state.overlay;
-    dom.lcd.classList.toggle('overlay-open', Boolean(ov));
+    const hidesStatus = Boolean(ov && ['menu', 'off', 'error', 'contrast', 'size'].includes(ov.type));
+    dom.lcd.classList.toggle('overlay-open', hidesStatus);
     if (!ov) {
       if (lastOverlayType === 'menu') return;
       dom.overlay.classList.add('hidden');
@@ -616,11 +619,12 @@
     }
 
     if (ov.type === 'prompt') {
+      const disp = formatBufDisplay(ov.input);
+      const typing = !ov.pristine;
       dom.overlay.innerHTML = `
-        <div class="menu-title"><span>${escapeHTML(ov.title)}</span><span>${escapeHTML(ov.hint || '')}</span></div>
-        <div style="margin-top:8px;font-size:14px">${escapeHTML(ov.label)}</div>
-        <div style="margin-top:auto;text-align:right;font-size:18px;border-bottom:1px solid #111b21">
-          ${escapeHTML(ov.input)}<span class="m-cursor"></span>
+        <div class="prompt-label">${escapeHTML(ov.label)}</div>
+        <div class="prompt-input${typing ? ' is-typing' : ''}">
+          ${disp}${typing ? '<span class="m-cursor"></span>' : ''}
         </div>`;
       return;
     }
@@ -629,11 +633,13 @@
       const { cols, rows, r, c, title, inputBuf } = ov;
       const visibleStart = Math.max(0, r - 2);
       const visibleRows = rows.slice(visibleStart, visibleStart + 3);
-      const head = '<tr><th></th>' + cols.map((cn) => `<th>${escapeHTML(cn)}</th>`).join('') + '</tr>';
+      const cornerLabel = ov.kind === 'MATRIX' || ov.kind === 'VECTOR' ? escapeHTML(title) : '';
+      const head = `<tr><th class="row-num">${cornerLabel ? `<span style="font-size:7px">${cornerLabel}</span>` : ''}</th>` +
+        cols.map((cn) => `<th>${escapeHTML(cn)}</th>`).join('') + '</tr>';
       let body = '';
       visibleRows.forEach((row, idx) => {
         const actualR = visibleStart + idx;
-        body += `<tr><th>${actualR + 1}</th>`;
+        body += `<tr><th class="row-num">${actualR + 1}</th>`;
         row.forEach((val, ci) => {
           const active = actualR === r && ci === c;
           const blank = '<span class="eqn-slot">[&nbsp;&nbsp;&nbsp;&nbsp;]</span>';
@@ -646,82 +652,103 @@
         });
         body += '</tr>';
       });
+      // pad to 3 rows so the grid sits like the real dot-matrix table
+      for (let pad = visibleRows.length; pad < 3; pad++) {
+        body += `<tr><th class="row-num"></th>${cols.map(() => '<td></td>').join('')}</tr>`;
+      }
       const cellVal = rows[r][c];
-      const currentVal = inputBuf !== ''
-        ? inputBuf + '_'
-        : (cellVal === null ? '' : E.formatNumber(cellVal, state.settings));
-      const hint = ov.kind === 'EQN' ? '[=]Solve' : '[AC]Calc';
+      const footerInner = inputBuf !== ''
+        ? `<span class="gf-edit">${formatBufDisplay(inputBuf)}<span class="m-cursor"></span></span>`
+        : `<span class="gf-val">${cellVal === null ? '' : E.formatNumber(cellVal, state.settings)}</span>`;
       dom.overlay.innerHTML = `
-        <div class="menu-title"><span>${escapeHTML(title)}</span><span>${hint}</span></div>
         <table class="grid-table"><thead>${head}</thead><tbody>${body}</tbody></table>
-        <div class="grid-footer"><span>R${r + 1}C${c + 1}</span><span>${currentVal}</span></div>`;
+        <div class="grid-footer">${footerInner}</div>`;
+      const fVal = dom.overlay.querySelector('.gf-val');
+      if (fVal) fitAnswerEl(fVal, dom.overlay.clientWidth - 10, 16, 7.5);
       return;
     }
 
     if (ov.type === 'table') {
-      const { rows, r, c } = ov;
+      const { rows, r, c, inputBuf } = ov;
       const start = Math.max(0, r - 2);
       const vis = rows.slice(start, start + 3);
       let body = '';
       vis.forEach((row, idx) => {
         const ar = start + idx;
-        body += `<tr><th>${ar + 1}</th>
+        body += `<tr><th class="row-num">${ar + 1}</th>
           <td class="${ar === r && c === 0 ? 'active-cell' : ''}">${E.formatNumber(row.x, state.settings)}</td>
           <td class="${ar === r && c === 1 ? 'active-cell' : ''}">${Number.isFinite(row.fx) ? E.formatNumber(row.fx, state.settings) : 'ERROR'}</td>
         </tr>`;
       });
+      for (let pad = vis.length; pad < 3; pad++) {
+        body += '<tr><th class="row-num"></th><td></td><td></td></tr>';
+      }
       const selVal = c === 0 ? rows[r].x : rows[r].fx;
+      const footerInner = inputBuf
+        ? `<span class="gf-edit">${formatBufDisplay(inputBuf)}<span class="m-cursor"></span></span>`
+        : `<span class="gf-val">${Number.isFinite(selVal) ? E.formatNumber(selVal, state.settings) : 'ERROR'}</span>`;
       dom.overlay.innerHTML = `
         <table class="grid-table">
-          <thead><tr><th></th><th>X</th><th>f(X)</th></tr></thead>
+          <thead><tr><th class="row-num"></th><th>X</th><th>f(X)</th></tr></thead>
           <tbody>${body}</tbody>
         </table>
-        <div class="grid-footer"><span>${c === 0 ? 'X' : 'f(X)'}</span><span>${Number.isFinite(selVal) ? E.formatNumber(selVal, state.settings) : 'ERROR'}</span></div>`;
+        <div class="grid-footer">${footerInner}</div>`;
+      const fVal = dom.overlay.querySelector('.gf-val');
+      if (fVal) fitAnswerEl(fVal, dom.overlay.clientWidth - 10, 16, 7.5);
       return;
     }
 
     if (ov.type === 'eqnRes') {
       const item = ov.results[ov.idx];
+      const useExact = !ov.showDecimal && state.settings.ioMode === 'Math' && state.settings.numFmt === 'Norm';
       const valHTML = item.cmplx
-        ? E.formatComplex(item.cmplx, state.settings)
-        : (item.sym && state.settings.ioMode === 'Math' && state.settings.numFmt === 'Norm'
+        ? E.formatComplex(item.cmplx, useExact ? state.settings : { ...state.settings, ioMode: 'Line' })
+        : (item.sym && useExact
           ? item.sym.toHTML(state.showMixed || state.settings.fracFmt === 'ab/c')
           : (item.num !== undefined ? E.formatNumber(item.num, state.settings) : escapeHTML(item.val || '')));
       dom.overlay.innerHTML = `
-        <div class="menu-title"><span>Result</span><span>${ov.idx + 1}/${ov.results.length} ▲▼</span></div>
-        <div style="margin-top:8px;font-size:15px">${escapeHTML(item.label)}</div>
+        <div class="eqn-res-label">${escapeHTML(item.label)}</div>
         <div class="eqn-res-val"><span>${valHTML}</span></div>`;
       const resBox = dom.overlay.querySelector('.eqn-res-val');
-      if (resBox) fitAnswerEl(resBox, dom.overlay.clientWidth - 8, 34, 6.5);
+      if (resBox) fitAnswerEl(resBox, dom.overlay.clientWidth - 8, 44, 6.5);
       return;
     }
 
     if (ov.type === 'matRes') {
       const M = ov.mat;
       const r = ov.r, c = ov.c;
+      const head = '<tr><th class="row-num"><span style="font-size:6.5px">Ans</span></th>' +
+        M[0].map((_, j) => `<th>${j + 1}</th>`).join('') + '</tr>';
       let body = '';
       M.forEach((row, ri) => {
-        body += `<tr><th>${ri + 1}</th>`;
+        body += `<tr><th class="row-num">${ri + 1}</th>`;
         row.forEach((v, ci) => {
           body += `<td class="${ri === r && ci === c ? 'active-cell' : ''}">${E.formatNumber(v, state.settings)}</td>`;
         });
         body += '</tr>';
       });
+      for (let pad = M.length; pad < 3; pad++) {
+        body += `<tr><th class="row-num"></th>${M[0].map(() => '<td></td>').join('')}</tr>`;
+      }
       dom.overlay.innerHTML = `
-        <div class="menu-title"><span>MatAns (${M.length}×${M[0].length})</span><span>[AC]Exit</span></div>
-        <table class="grid-table"><tbody>${body}</tbody></table>
-        <div class="grid-footer"><span>[${r + 1},${c + 1}]</span><span>${E.formatNumber(M[r][c], state.settings)}</span></div>`;
+        <table class="grid-table"><thead>${head}</thead><tbody>${body}</tbody></table>
+        <div class="grid-footer"><span class="gf-tag">MatAns</span><span class="gf-val">${E.formatNumber(M[r][c], state.settings)}</span></div>`;
+      const fVal = dom.overlay.querySelector('.gf-val');
+      if (fVal) fitAnswerEl(fVal, dom.overlay.clientWidth - 52, 16, 7.5);
       return;
     }
 
     if (ov.type === 'vctRes') {
       const V = ov.vct;
       const c = ov.c;
-      const body = '<tr>' + V.map((v, i) => `<td class="${i === c ? 'active-cell' : ''}">${E.formatNumber(v, state.settings)}</td>`).join('') + '</tr>';
+      const body = '<tr><th class="row-num">1</th>' + V.map((v, i) => `<td class="${i === c ? 'active-cell' : ''}">${E.formatNumber(v, state.settings)}</td>`).join('') + '</tr>' +
+        `<tr><th class="row-num"></th>${V.map(() => '<td></td>').join('')}</tr>` +
+        `<tr><th class="row-num"></th>${V.map(() => '<td></td>').join('')}</tr>`;
       dom.overlay.innerHTML = `
-        <div class="menu-title"><span>VctAns (${V.length}D)</span><span>[AC]Exit</span></div>
-        <table class="grid-table" style="margin-top:6px"><thead><tr>${V.map((_, i) => `<th>${['X', 'Y', 'Z'][i]}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>
-        <div class="grid-footer"><span>${['X', 'Y', 'Z'][c]}</span><span>${E.formatNumber(V[c], state.settings)}</span></div>`;
+        <table class="grid-table"><thead><tr><th class="row-num"><span style="font-size:6.5px">Ans</span></th>${V.map((_, i) => `<th>${['X', 'Y', 'Z'][i]}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>
+        <div class="grid-footer"><span class="gf-tag">VctAns</span><span class="gf-val">${E.formatNumber(V[c], state.settings)}</span></div>`;
+      const fVal = dom.overlay.querySelector('.gf-val');
+      if (fVal) fitAnswerEl(fVal, dom.overlay.clientWidth - 52, 16, 7.5);
       return;
     }
 
@@ -1200,7 +1227,7 @@
       type: 'grid',
       kind: 'MATRIX',
       title: matName,
-      cols: M[0].map((_, j) => `C${j + 1}`),
+      cols: M[0].map((_, j) => String(j + 1)),
       rows: E.Matrix.clone(M),
       r: 0,
       c: 0,
@@ -1380,9 +1407,9 @@
     state.overlay = {
       type: 'prompt',
       title: 'CONST (01~40)',
-      hint: '06:h 24:NA 28:c0 35:g',
-      label: 'Const number (01-40)?',
+      label: 'CONST 01~40?',
       input: '',
+      pristine: false,
       onSubmit: (val) => {
         const n = Number(val);
         if (n >= 1 && n <= 40) {
@@ -1397,9 +1424,9 @@
     state.overlay = {
       type: 'prompt',
       title: 'CONV (01~40)',
-      hint: '01:in►cm 19:km/h►m/s 37:°F►°C',
-      label: 'Conv number (01-40)?',
+      label: 'CONV 01~40?',
       input: '',
+      pristine: false,
       onSubmit: (val) => {
         const n = Number(val);
         if (n >= 1 && n <= 40) {
@@ -1436,9 +1463,9 @@
     state.overlay = {
       type: 'prompt',
       title: 'CALC',
-      hint: `Current: ${state.vars[v]}`,
       label: `${v}?`,
       input: String(state.vars[v]),
+      pristine: true,
       onSubmit: (val) => {
         const num = val === '' ? state.vars[v] : Number(val);
         if (!Number.isFinite(num)) return showError('Syntax ERROR');
@@ -1459,9 +1486,9 @@
     state.overlay = {
       type: 'prompt',
       title: 'SOLVE',
-      hint: 'Initial guess',
-      label: 'Solve for X (init)?',
+      label: 'Solve for X',
       input: String(state.vars.X || 0),
+      pristine: true,
       onSubmit: (val) => {
         const x0 = val === '' ? 0 : Number(val);
         try {
@@ -1488,6 +1515,16 @@
     };
   }
 
+  function evalTableFn(exprCopy, x) {
+    try {
+      const ctx = buildEvalCtx(false);
+      ctx.vars = { ...ctx.vars, X: x };
+      return E.evaluateSequence(exprCopy, ctx).value;
+    } catch {
+      return NaN;
+    }
+  }
+
   function startTableWorkflow() {
     if (state.expr.length === 0) return showError('Syntax ERROR');
     const exprCopy = cloneSeq(state.expr);
@@ -1497,9 +1534,9 @@
       state.overlay = {
         type: 'prompt',
         title: 'TABLE',
-        hint: 'Step > 0',
         label: 'Step?',
         input: '1',
+        pristine: true,
         onSubmit: (v) => {
           stepV = Number(v);
           if (!Number.isFinite(stepV) || stepV <= 0) return showError('Math ERROR');
@@ -1508,15 +1545,9 @@
           const rows = [];
           for (let i = 0; i < count; i++) {
             const x = E.cleanFloat(startV + i * stepV);
-            let fx = NaN;
-            try {
-              const ctx = buildEvalCtx(false);
-              ctx.vars = { ...ctx.vars, X: x };
-              fx = E.evaluateSequence(exprCopy, ctx).value;
-            } catch {}
-            rows.push({ x, fx });
+            rows.push({ x, fx: evalTableFn(exprCopy, x) });
           }
-          state.overlay = { type: 'table', rows, r: 0, c: 0 };
+          state.overlay = { type: 'table', exprCopy, rows, r: 0, c: 0, inputBuf: '' };
         }
       };
     };
@@ -1525,9 +1556,9 @@
       state.overlay = {
         type: 'prompt',
         title: 'TABLE',
-        hint: 'End value',
         label: 'End?',
         input: '5',
+        pristine: true,
         onSubmit: (v) => {
           endV = Number(v);
           if (!Number.isFinite(endV)) return showError('Syntax ERROR');
@@ -1539,9 +1570,9 @@
     state.overlay = {
       type: 'prompt',
       title: 'TABLE',
-      hint: 'Start value',
       label: 'Start?',
       input: '1',
+      pristine: true,
       onSubmit: (v) => {
         startV = Number(v);
         if (!Number.isFinite(startV)) return showError('Syntax ERROR');
@@ -1569,6 +1600,29 @@
   }
 
   
+  function formatBufDisplay(buf) {
+    if (!buf) return '';
+    return escapeHTML(buf).replace(/-/g, '−').replace(/e/g, '<span style="font-size:0.75em">×10</span>');
+  }
+
+  function applyNumBufKey(buf, key) {
+    if (/^[0-9]$/.test(key)) return buf + key;
+    if (key === 'DOT') {
+      const part = buf.includes('e') ? buf.split('e')[1] : buf;
+      if (!part.includes('.') && !buf.includes('e')) return buf + '.';
+      return buf;
+    }
+    if (key === 'EXP10' && !buf.includes('e')) {
+      return (buf === '' || buf === '-') ? buf + '1e' : buf + 'e';
+    }
+    if (key === 'NEG' || key === 'SUB') {
+      if (buf.endsWith('e')) return buf + '-';
+      if (buf.endsWith('e-')) return buf.slice(0, -1);
+      return buf.startsWith('-') ? buf.slice(1) : '-' + buf;
+    }
+    return null;
+  }
+
   function commitGridCell(ov) {
     if (ov.inputBuf !== '') {
       const n = Number(ov.inputBuf);
@@ -1627,26 +1681,16 @@
 
     if (ov.type === 'prompt') {
       if (key === 'AC' || key === 'ON') { state.overlay = null; render(); return true; }
-      if (/^[0-9]$/.test(key)) { ov.input += key; render(); return true; }
-      if (key === 'DOT' && !ov.input.includes('.')) { ov.input += '.'; render(); return true; }
-      if (key === 'NEG' || key === 'SUB') {
-        ov.input = ov.input.startsWith('-') ? ov.input.slice(1) : '-' + ov.input;
-        render();
-        return true;
-      }
-      if (key === 'DEL') { ov.input = ov.input.slice(0, -1); render(); return true; }
+      const nextBuf = applyNumBufKey(ov.pristine ? '' : ov.input, key);
+      if (nextBuf !== null) { ov.input = nextBuf; ov.pristine = false; render(); return true; }
+      if (key === 'DEL') { ov.input = ov.input.slice(0, -1); ov.pristine = false; render(); return true; }
       if (key === 'EQ') { ov.onSubmit(ov.input); render(); return true; }
       return true;
     }
 
     if (ov.type === 'grid') {
-      if (/^[0-9]$/.test(key)) { ov.inputBuf += key; render(); return true; }
-      if (key === 'DOT' && !ov.inputBuf.includes('.')) { ov.inputBuf += '.'; render(); return true; }
-      if (key === 'NEG' || key === 'SUB') {
-        ov.inputBuf = ov.inputBuf.startsWith('-') ? ov.inputBuf.slice(1) : '-' + ov.inputBuf;
-        render();
-        return true;
-      }
+      const nextBuf = applyNumBufKey(ov.inputBuf, key);
+      if (nextBuf !== null) { ov.inputBuf = nextBuf; render(); return true; }
       if (key === 'DEL') {
         if (ov.inputBuf.length > 0) ov.inputBuf = ov.inputBuf.slice(0, -1);
         else if (ov.kind === 'STAT') {
@@ -1713,9 +1757,27 @@
     }
 
     if (ov.type === 'table') {
-      if (key === 'UP') { ov.r = Math.max(0, ov.r - 1); render(); return true; }
-      if (key === 'DOWN') { ov.r = Math.min(ov.rows.length - 1, ov.r + 1); render(); return true; }
-      if (key === 'LEFT' || key === 'RIGHT') { ov.c = ov.c === 0 ? 1 : 0; render(); return true; }
+      if (ov.c === 0) {
+        const nextBuf = applyNumBufKey(ov.inputBuf || '', key);
+        if (nextBuf !== null) { ov.inputBuf = nextBuf; render(); return true; }
+      }
+      if (key === 'DEL' && ov.inputBuf) {
+        ov.inputBuf = ov.inputBuf.slice(0, -1);
+        render(); return true;
+      }
+      if (key === 'EQ' && ov.c === 0 && ov.inputBuf) {
+        const nx = Number(ov.inputBuf);
+        if (Number.isFinite(nx)) {
+          ov.rows[ov.r].x = E.cleanFloat(nx);
+          ov.rows[ov.r].fx = evalTableFn(ov.exprCopy, ov.rows[ov.r].x);
+          ov.r = Math.min(ov.rows.length - 1, ov.r + 1);
+        }
+        ov.inputBuf = '';
+        render(); return true;
+      }
+      if (key === 'UP') { ov.inputBuf = ''; ov.r = (ov.r + ov.rows.length - 1) % ov.rows.length; render(); return true; }
+      if (key === 'DOWN') { ov.inputBuf = ''; ov.r = (ov.r + 1) % ov.rows.length; render(); return true; }
+      if (key === 'LEFT' || key === 'RIGHT') { ov.inputBuf = ''; ov.c = ov.c === 0 ? 1 : 0; render(); return true; }
       if (key === 'AC' || key === 'ON') { state.overlay = null; render(); return true; }
       return true;
     }
@@ -1723,10 +1785,16 @@
     if (ov.type === 'eqnRes') {
       if (key === 'DOWN' || key === 'EQ') {
         ov.idx = (ov.idx + 1) % ov.results.length;
+        ov.showDecimal = false;
         render(); return true;
       }
       if (key === 'UP') {
         ov.idx = (ov.idx + ov.results.length - 1) % ov.results.length;
+        ov.showDecimal = false;
+        render(); return true;
+      }
+      if (key === 'SD') {
+        ov.showDecimal = !ov.showDecimal;
         render(); return true;
       }
       if (key === 'AC' || key === 'ON') {
