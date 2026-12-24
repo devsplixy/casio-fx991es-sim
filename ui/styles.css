@@ -402,20 +402,30 @@
       width: 100%;
       text-align: right;
       padding-right: 2px;
-      padding-bottom: 2px;
-      min-height: 26px;
+      padding-bottom: 1px;
+      min-height: 24px;
       display: flex;
-      align-items: center;
-      justify-content: flex-start;
-      overflow-x: auto;
-      scrollbar-width: none;
+      align-items: flex-end;
+      justify-content: flex-end;
+      overflow: hidden;
       white-space: nowrap;
+      line-height: 1.05;
       font-family: 'Share Tech Mono','Cascadia Mono',Consolas,monospace;
       font-size: calc(16.5px * var(--lcd-scale, 1));
       font-weight: 700;
     }
-    .lcd-res-line::-webkit-scrollbar { display: none; }
-    .lcd-res-value { margin-left: auto; flex: 0 0 auto; }
+    .lcd-res-value { margin-left: auto; flex: 0 0 auto; display: inline-flex; align-items: center; }
+    .eqn-res-val {
+      margin-top: auto;
+      text-align: right;
+      font-size: 18px;
+      line-height: 1.05;
+      white-space: nowrap;
+      overflow: hidden;
+      display: flex;
+      justify-content: flex-end;
+      align-items: flex-end;
+    }
 
     
     .math-row {

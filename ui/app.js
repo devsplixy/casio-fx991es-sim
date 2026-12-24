@@ -472,11 +472,11 @@
       return `<span style="font-size:0.73em;margin-right:8px;opacity:0.75">${r.base[0]}</span>${E.formatBaseN(r.value, r.base)}`;
     }
     if (r.kind === 'polrec') {
-      return `<span style="font-size:0.91em">${escapeHTML(r.label)}</span>`;
+      return `<span>${escapeHTML(r.label)}</span>`;
     }
     if (r.kind === 'cmplx') {
       const html = E.formatComplex(r.value, state.settings, r.displayPolar ?? null);
-      return `<span style="font-size:${html.length > 16 ? 0.91 : 1.15}em">${html}</span>`;
+      return `<span>${html}</span>`;
     }
     if (r.kind === 'num') {
       if (state.showDMS) return E.formatDMS(r.value);
@@ -690,7 +690,9 @@
       dom.overlay.innerHTML = `
         <div class="menu-title"><span>Result</span><span>${ov.idx + 1}/${ov.results.length} ▲▼</span></div>
         <div style="margin-top:8px;font-size:15px">${escapeHTML(item.label)}</div>
-        <div style="margin-top:auto;text-align:right;font-size:20px">${valHTML}</div>`;
+        <div class="eqn-res-val"><span>${valHTML}</span></div>`;
+      const resBox = dom.overlay.querySelector('.eqn-res-val');
+      if (resBox) fitAnswerEl(resBox, dom.overlay.clientWidth - 8, 34, 6.5);
       return;
     }
 
@@ -744,16 +746,30 @@
     }
   }
 
-  function fitResultLine() {
-    const el = dom.res;
-    const scroller = el.classList.contains('lcd-res-line') ? el : (el.parentElement || el);
+  function fitAnswerEl(el, maxW, maxH, minSize = 6.5, bodyBox = null) {
     el.style.fontSize = '';
+    if (!maxW || maxW <= 0) return;
+    const inner = el.firstElementChild || el;
     let size = parseFloat(getComputedStyle(el).fontSize) || 16.5;
-    while (scroller.scrollWidth > scroller.clientWidth && size > 10) {
-      size -= 0.5;
+    // shrink til it fits both ways so big answers or tall fractions never get chopped
+    const overflows = () => {
+      const wOver = el.scrollWidth > maxW + 0.5 || inner.scrollWidth > maxW + 0.5;
+      const hOver = maxH > 0 && (el.scrollHeight > maxH + 0.5 || inner.scrollHeight > maxH + 0.5);
+      const bOver = bodyBox && bodyBox.clientHeight > 0 && bodyBox.scrollHeight > bodyBox.clientHeight + 0.5;
+      return wOver || hOver || bOver;
+    };
+    while (overflows() && size > minSize) {
+      size = Math.max(minSize, +(size - 0.5).toFixed(2));
       el.style.fontSize = `${size}px`;
     }
-    scroller.scrollLeft = scroller.scrollWidth > scroller.clientWidth ? scroller.scrollWidth : 0;
+  }
+
+  function fitResultLine() {
+    const el = dom.res;
+    const body = document.getElementById('lcdBody');
+    const maxW = el.clientWidth - 2;
+    const maxH = body ? Math.max(20, body.clientHeight - dom.exprWrap.offsetHeight) : 0;
+    fitAnswerEl(el, maxW, maxH, 6.5, body);
   }
 
   function keepCursorVisible() {
