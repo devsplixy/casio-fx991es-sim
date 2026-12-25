@@ -64,11 +64,9 @@
 
   var solar = document.getElementById('solar-panel');
 
-  // Dragging runs on pointer events because the native modal move loop needs a
-  // held mouse button. Windows Ink pens release their synthetic button at
-  // unexpected times, which strands that loop; these commands instead track the
-  // live cursor and move the window directly.
   var drag = null;
+  var pendingSolar = null;
+  var SOLAR_DRAG_PX = 6;
 
   function screenPoint(e) {
     var scale = window.devicePixelRatio || 1;
@@ -84,13 +82,22 @@
       target.closest('button') ||
       target.closest('[data-key]') ||
       target.closest('[data-shift-key]') ||
-      target.closest('#solar-panel') ||
       target.closest('#ownership-gate') ||
       target.closest('#calc-cover')
     );
   }
 
+  function beginDrag(e, target, point) {
+    drag = { id: e.pointerId, lastMove: 0, pending: null };
+    document.body.classList.add('is-dragging');
+    post({ cmd: 'dragStart', x: point.x, y: point.y, ptrType: e.pointerType || 'mouse' });
+    try { (target || e.target).setPointerCapture(e.pointerId); } catch (err) {}
+  }
+
   function endDrag(pointerId) {
+    if (pendingSolar && (pointerId === undefined || pendingSolar.id === pointerId)) {
+      pendingSolar = null;
+    }
     if (!drag) return;
     if (pointerId !== undefined && drag.id !== pointerId) return;
     if (drag.pending) {
@@ -99,22 +106,47 @@
       post({ cmd: 'dragMove', x: point.x, y: point.y });
     }
     drag = null;
+    document.body.classList.remove('is-dragging');
     post({ cmd: 'dragEnd' });
+    setTimeout(function () { window.__casioJustDragged = false; }, 60);
   }
 
   document.addEventListener('pointerdown', function (e) {
-    if (e.button !== 0) return;
+    if (e.button > 0) return;
     if (e.isPrimary === false) return;
     if (drag || blocksDrag(e.target)) return;
     var point = screenPoint(e);
-    drag = { id: e.pointerId, lastMove: 0, pending: null };
-    post({ cmd: 'dragStart', x: point.x, y: point.y });
-    try { e.target.setPointerCapture(e.pointerId); } catch (err) {}
+    // solar panel minimizes on tap, drags if u actually move it
+    if (e.target && e.target.closest && e.target.closest('#solar-panel')) {
+      pendingSolar = {
+        id: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        point: point,
+        target: e.target
+      };
+      return;
+    }
+    beginDrag(e, e.target, point);
     if (e.cancelable) e.preventDefault();
   }, { passive: false });
 
   document.addEventListener('pointermove', function (e) {
+    if (pendingSolar && pendingSolar.id === e.pointerId) {
+      if (Math.hypot(e.clientX - pendingSolar.startX, e.clientY - pendingSolar.startY) >= SOLAR_DRAG_PX) {
+        var ps = pendingSolar;
+        pendingSolar = null;
+        window.__casioJustDragged = true;
+        beginDrag(e, ps.target, ps.point);
+      } else {
+        return;
+      }
+    }
     if (!drag || drag.id !== e.pointerId) return;
+    if (e.pointerType === 'mouse' && e.buttons === 0) {
+      endDrag(e.pointerId);
+      return;
+    }
     var point = screenPoint(e);
     var now = performance.now();
     if (now - drag.lastMove < 8) {

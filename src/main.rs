@@ -162,26 +162,34 @@ enum UserEvent {
     Show,
 }
 
-// The OS cursor is the only trustworthy absolute pointer position. WebView2 can
-// report screenX relative to the page when its cached window position is stale,
-// and moving the window while reading those coordinates feeds back into visible
-// jitter. Pens drive the system cursor, so GetCursorPos follows them too. The
-// pointer-event coordinates remain only as a fallback on platforms without one.
 struct DragState {
     origin: PhysicalPosition<i32>,
     cursor_start: Option<PhysicalPosition<i32>>,
     pointer_start: Option<PhysicalPosition<i32>>,
     pointer_latest: Option<PhysicalPosition<i32>>,
     last_pos: Option<PhysicalPosition<i32>>,
+    is_touch: bool,
+    cursor_tracking: bool,
 }
 
 const DRAG_TICK: std::time::Duration = std::time::Duration::from_millis(8);
 
 fn update_drag(window: &Window, state: &mut DragState) {
-    let delta = if let Some(start) = state.cursor_start {
-        cursor_position().and_then(|now| drag_delta(Some(start), Some(now)))
+    let cur = cursor_position();
+    if let (Some(start), Some(now)) = (state.cursor_start, cur) {
+        if now != start {
+            state.cursor_tracking = true;
+        }
+    }
+
+    let ptr_delta = drag_delta(state.pointer_start, state.pointer_latest);
+    let ptr_moved = ptr_delta.is_some_and(|(dx, dy)| dx.abs() > 2 || dy.abs() > 2);
+
+    // touch/some tablet drivers dont always move the os cursor, so fall back to pointer coords
+    let delta = if state.cursor_tracking || (!state.is_touch && !ptr_moved) {
+        drag_delta(state.cursor_start, cur).or(ptr_delta)
     } else {
-        drag_delta(state.pointer_start, state.pointer_latest)
+        ptr_delta.or_else(|| drag_delta(state.cursor_start, cur))
     };
 
     if let Some((dx, dy)) = delta {
@@ -365,20 +373,20 @@ fn main() -> wry::Result<()> {
                 match cmd {
                     "ready" => window.set_visible(true),
                     "drag" | "dragStart" => {
-                        // Anchor the window to the live cursor. Pointer-event
-                        // coordinates are only a fallback for platforms without
-                        // a system cursor.
                         let origin = window
                             .outer_position()
                             .unwrap_or(PhysicalPosition::new(0, 0));
                         let pointer = msg_point(&msg)
                             .filter(|p| p.x != 0 || p.y != 0);
+                        let is_touch = msg.get("ptrType").and_then(Value::as_str) == Some("touch");
                         drag_state = Some(DragState {
                             origin,
                             cursor_start: cursor_position(),
                             pointer_start: pointer,
                             pointer_latest: pointer,
                             last_pos: Some(origin),
+                            is_touch,
+                            cursor_tracking: false,
                         });
                         *control_flow =
                             ControlFlow::WaitUntil(std::time::Instant::now() + DRAG_TICK);
