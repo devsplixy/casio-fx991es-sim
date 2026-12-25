@@ -43,6 +43,7 @@
     * {
       user-select: none;
       -webkit-user-select: none;
+      -webkit-user-drag: none;
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
       touch-action: none;
@@ -1560,8 +1561,9 @@
     .solar-cell { transition: filter 0.15s ease; }
     .solar-bezel:hover { filter: brightness(1.08); }
     .solar-bezel:hover .solar-cell { filter: brightness(1.06); }
-    .solar-bezel:active { filter: brightness(0.94); }
+    .solar-bezel:active, .solar-bezel.is-pressed { filter: brightness(0.94); }
     .solar-bezel:focus-visible { outline: 1px solid rgba(216, 180, 72, 0.75); outline-offset: 2px; }
+    .shifted-label.is-pressed, .drg-main.is-pressed { opacity: 0.65; transform: translateY(1px); }
 
     
     #ownership-gate {

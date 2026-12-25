@@ -2151,38 +2151,121 @@
   }
 
   
-  // Pens and touch screens can deliver a tap as pointer events without a usable
-  // click, so keys activate on pointerup. Mice still activate through click;
-  // trusted clicks that follow a pen tap are ignored to avoid firing twice, while
-  // programmatic clicks (isTrusted === false) always run for the UI verifier.
   const ACTIVATION_DEDUPE_MS = 500;
+  const MIN_PRESS_MS = 85;
+  const HIT_SLOP_PX = 14;
+  const pressTimers = new WeakMap();
 
-  function flashKey(el) {
+  function setPressed(el, on) {
     if (!el || !el.classList) return;
-    el.classList.add('is-pressed');
-    setTimeout(() => el.classList.remove('is-pressed'), 95);
+    const prev = pressTimers.get(el);
+    if (prev) { clearTimeout(prev); pressTimers.delete(el); }
+    el.classList.toggle('is-pressed', on);
   }
 
-  function onActivate(el, activate, flash) {
+  function releasePressed(el, since) {
+    if (!el || !el.classList) return;
+    const left = Math.max(0, MIN_PRESS_MS - (performance.now() - since));
+    if (left === 0) {
+      setPressed(el, false);
+      return;
+    }
+    const prev = pressTimers.get(el);
+    if (prev) clearTimeout(prev);
+    pressTimers.set(el, setTimeout(() => {
+      pressTimers.delete(el);
+      el.classList.remove('is-pressed');
+    }, left));
+  }
+
+  function flashKey(el) {
+    setPressed(el, true);
+    releasePressed(el, performance.now());
+  }
+
+  function inHitSlop(el, x, y) {
+    const r = el.getBoundingClientRect();
+    return x >= r.left - HIT_SLOP_PX && x <= r.right + HIT_SLOP_PX &&
+           y >= r.top - HIT_SLOP_PX && y <= r.bottom + HIT_SLOP_PX;
+  }
+
+  function onActivate(el, activate, flash, opts) {
     let lastPointerTap = -Infinity;
+    let activeId = null;
+    let pressAt = 0;
+    let inside = false;
+    let startX = 0;
+    let startY = 0;
+    let dragged = false;
+    const cancelOnDragPx = opts && opts.cancelOnDragPx ? opts.cancelOnDragPx : 0;
+
+    el.addEventListener('pointerdown', (e) => {
+      if (e.isPrimary === false || e.button > 0) return;
+      activeId = e.pointerId;
+      pressAt = performance.now();
+      inside = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      dragged = false;
+      if (flash) setPressed(el, true);
+      // pen & touch need capture so tiny stylus wobble doesn't kill the press anim
+      if (!cancelOnDragPx) {
+        try { el.setPointerCapture(e.pointerId); } catch {}
+      }
+      if (e.pointerType !== 'mouse' && e.cancelable && !cancelOnDragPx) e.preventDefault();
+    }, { passive: false });
+
+    el.addEventListener('pointermove', (e) => {
+      if (activeId !== e.pointerId) return;
+      if (cancelOnDragPx && Math.hypot(e.clientX - startX, e.clientY - startY) >= cancelOnDragPx) {
+        dragged = true;
+        inside = false;
+        if (flash) setPressed(el, false);
+        return;
+      }
+      inside = inHitSlop(el, e.clientX, e.clientY);
+      if (flash) setPressed(el, inside);
+    }, { passive: true });
 
     el.addEventListener('pointerup', (e) => {
+      if (e.isPrimary === false || e.button > 0) return;
+      const wasActive = activeId === e.pointerId;
+      const wasInside = wasActive ? (inside && !dragged) : true;
+      const downAt = wasActive ? pressAt : performance.now();
+      if (wasActive) {
+        activeId = null;
+        try { if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId); } catch {}
+        if (flash) releasePressed(el, downAt);
+      }
       if (e.pointerType === 'mouse') return;
-      if (e.isPrimary === false) return;
-      if (e.button > 0) return;
+      if (!wasInside) return;
       lastPointerTap = performance.now();
-      if (flash) flashKey(el);
+      if (!wasActive && flash) flashKey(el);
       if (e.cancelable) e.preventDefault();
       activate();
     });
 
+    const cancelPress = (e) => {
+      if (activeId !== e.pointerId) return;
+      activeId = null;
+      inside = false;
+      if (flash) setPressed(el, false);
+    };
+    el.addEventListener('pointercancel', cancelPress);
+    el.addEventListener('lostpointercapture', cancelPress);
+
     el.addEventListener('click', (e) => {
+      if (e.isTrusted && (dragged || window.__casioJustDragged)) {
+        dragged = false;
+        e.preventDefault();
+        return;
+      }
       if (e.isTrusted && performance.now() - lastPointerTap < ACTIVATION_DEDUPE_MS) {
         e.preventDefault();
         return;
       }
       e.preventDefault();
-      if (flash) flashKey(el);
+      if (flash && !e.isTrusted) flashKey(el);
       activate();
     });
   }
@@ -2192,10 +2275,19 @@
   });
 
   
-  dom.solar.addEventListener('mouseenter', () => {
+  dom.solar.addEventListener('pointerenter', (e) => {
+    if (e.pointerType !== 'touch' && !state.isPoweringOff) dom.lcd.classList.add('solar-dim');
+  });
+  dom.solar.addEventListener('pointerleave', () => {
+    dom.lcd.classList.remove('solar-dim');
+  });
+  dom.solar.addEventListener('pointerdown', () => {
     if (!state.isPoweringOff) dom.lcd.classList.add('solar-dim');
   });
-  dom.solar.addEventListener('mouseleave', () => {
+  dom.solar.addEventListener('pointerup', () => {
+    dom.lcd.classList.remove('solar-dim');
+  });
+  dom.solar.addEventListener('pointercancel', () => {
     dom.lcd.classList.remove('solar-dim');
   });
   onActivate(dom.solar, () => {
@@ -2206,7 +2298,7 @@
       if (window.casioWindow) window.casioWindow.minimize();
       setTimeout(() => dom.lcd.classList.remove('sleeping', 'solar-dim'), 350);
     }, 240);
-  }, false);
+  }, true, { cancelOnDragPx: 6 });
 
   window.addEventListener('focus', () => {
     dom.lcd.classList.remove('sleeping', 'solar-dim');
@@ -2252,13 +2344,15 @@
     onActivate(el, () => {
       state.shift = true;
       handleKey(el.getAttribute('data-shift-key'));
-    }, false);
+    }, true);
   });
   render();
   init();
 })();
 (function () {
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  document.addEventListener('dragstart', function (e) { e.preventDefault(); });
+  document.addEventListener('selectstart', function (e) { e.preventDefault(); });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'F5') e.preventDefault();
   }, true);
