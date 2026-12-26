@@ -7,7 +7,6 @@ use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tao::window::{Icon, Window, WindowBuilder};
 use wry::{WebContext, WebViewBuilder};
 
-
 const FACE_W: f64 = 364.0;
 const FACE_H: f64 = 757.0;
 const MIN_SCALE: f64 = 0.45;
@@ -123,7 +122,7 @@ mod storage {
 
 #[cfg(target_os = "windows")]
 fn acquire_single_instance() -> bool {
-    use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
+    use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
     use windows_sys::Win32::System::Threading::CreateMutexW;
 
     let name: Vec<u16> = "Local\\CASIO_FX_991ES_PLUS_SingleInstance\0"
@@ -143,7 +142,7 @@ fn acquire_single_instance() -> bool {
 #[cfg(target_os = "windows")]
 fn focus_existing_window() {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        FindWindowW, SetForegroundWindow, ShowWindow, SW_RESTORE,
+        FindWindowW, SW_RESTORE, SetForegroundWindow, ShowWindow,
     };
 
     let title: Vec<u16> = "CASIO fx-991ES PLUS\0".encode_utf16().collect();
@@ -162,79 +161,16 @@ enum UserEvent {
     Show,
 }
 
-struct DragState {
-    origin: PhysicalPosition<i32>,
-    cursor_start: Option<PhysicalPosition<i32>>,
-    pointer_start: Option<PhysicalPosition<i32>>,
-    pointer_latest: Option<PhysicalPosition<i32>>,
-    last_pos: Option<PhysicalPosition<i32>>,
-    is_touch: bool,
-    cursor_tracking: bool,
-}
-
-const DRAG_TICK: std::time::Duration = std::time::Duration::from_millis(8);
-
-fn update_drag(window: &Window, state: &mut DragState) {
-    let cur = cursor_position();
-    if let (Some(start), Some(now)) = (state.cursor_start, cur) {
-        if now != start {
-            state.cursor_tracking = true;
-        }
-    }
-
-    let ptr_delta = drag_delta(state.pointer_start, state.pointer_latest);
-    let ptr_moved = ptr_delta.is_some_and(|(dx, dy)| dx.abs() > 2 || dy.abs() > 2);
-
-    // touch/some tablet drivers dont always move the os cursor, so fall back to pointer coords
-    let delta = if state.cursor_tracking || (!state.is_touch && !ptr_moved) {
-        drag_delta(state.cursor_start, cur).or(ptr_delta)
-    } else {
-        ptr_delta.or_else(|| drag_delta(state.cursor_start, cur))
-    };
-
-    if let Some((dx, dy)) = delta {
-        let target = PhysicalPosition::new(state.origin.x + dx, state.origin.y + dy);
-        if state.last_pos != Some(target) {
-            move_window_to(window, target.x, target.y);
-            state.last_pos = Some(target);
-        }
-    }
-}
-
-fn msg_point(msg: &Value) -> Option<PhysicalPosition<i32>> {
-    let x = msg.get("x").and_then(Value::as_f64)?;
-    let y = msg.get("y").and_then(Value::as_f64)?;
-    Some(PhysicalPosition::new(x.round() as i32, y.round() as i32))
-}
-
-fn drag_delta(
-    from: Option<PhysicalPosition<i32>>,
-    to: Option<PhysicalPosition<i32>>,
-) -> Option<(i32, i32)> {
-    let from = from?;
-    let to = to?;
-    Some((to.x - from.x, to.y - from.y))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::drag_delta;
-    use tao::dpi::PhysicalPosition;
-
-    #[test]
-    fn drag_delta_is_relative_to_the_anchor() {
-        let start = PhysicalPosition::new(500, 500);
-        let now = PhysicalPosition::new(510, 496);
-        assert_eq!(drag_delta(Some(start), Some(now)), Some((10, -4)));
-        assert_eq!(drag_delta(None, Some(now)), None);
-        assert_eq!(drag_delta(Some(start), None), None);
-    }
-}
-
 fn main() -> wry::Result<()> {
     #[cfg(target_os = "windows")]
     if !acquire_single_instance() {
         return Ok(());
+    }
+
+    // stop webview2 from painting a white corner tile on transparent startup
+    #[cfg(target_os = "windows")]
+    unsafe {
+        std::env::set_var("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "0");
     }
 
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
@@ -260,7 +196,9 @@ fn main() -> wry::Result<()> {
         let icon = Icon::from_resource(1, Some(PhysicalSize::new(256, 256)))
             .or_else(|_| Icon::from_resource(1, None));
         if let Ok(icon) = icon {
-            builder = builder.with_window_icon(Some(icon.clone())).with_taskbar_icon(Some(icon));
+            builder = builder
+                .with_window_icon(Some(icon.clone()))
+                .with_taskbar_icon(Some(icon));
         }
     }
 
@@ -292,7 +230,6 @@ fn main() -> wry::Result<()> {
         .replace("/*__ENGINE__*/", include_str!("../ui/engine.js"))
         .replace("/*__APP__*/", include_str!("../ui/app.js"));
 
-    
     let data_dir = std::env::temp_dir().join("CASIO-FX-991ES-PLUS-WebView2");
     let mut context = WebContext::new(Some(data_dir));
     let show_proxy = proxy.clone();
@@ -319,31 +256,21 @@ fn main() -> wry::Result<()> {
     });
 
     let mut pinned = false;
-    let mut drag_state: Option<DragState> = None;
 
+    // top bar drag uses native windows app-region: drag via webview2 so pens/touch/mouse all hit real os drag
     event_loop.run(move |event, _, control_flow| {
-        // While dragging, wake on a steady timer and sample the live cursor.
-        // Relying on pointermove delivery made the window stutter and fall
-        // behind because moving a transparent window floods the event loop.
-        *control_flow = if drag_state.is_some() {
-            ControlFlow::WaitUntil(std::time::Instant::now() + DRAG_TICK)
-        } else {
-            ControlFlow::Wait
-        };
+        *control_flow = ControlFlow::Wait;
 
         match event {
-            Event::NewEvents(_) => {
-                if let Some(state) = drag_state.as_mut() {
-                    update_drag(&window, state);
-                }
-            }
-
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
                 ..
             } => *control_flow = ControlFlow::Exit,
 
-            Event::UserEvent(UserEvent::Show) => window.set_visible(true),
+            Event::UserEvent(UserEvent::Show) => {
+                window.set_visible(true);
+                sync_webview_bounds(&window, &webview);
+            }
 
             Event::UserEvent(UserEvent::Ipc(body)) => {
                 let Ok(msg) = serde_json::from_str::<Value>(&body) else {
@@ -353,44 +280,17 @@ fn main() -> wry::Result<()> {
                 let id = msg.get("id").cloned().unwrap_or(Value::Null);
 
                 match cmd {
-                    "ready" => window.set_visible(true),
-                    "drag" | "dragStart" => {
-                        let origin = window
-                            .outer_position()
-                            .unwrap_or(PhysicalPosition::new(0, 0));
-                        let pointer = msg_point(&msg)
-                            .filter(|p| p.x != 0 || p.y != 0);
-                        let is_touch = msg.get("ptrType").and_then(Value::as_str) == Some("touch");
-                        drag_state = Some(DragState {
-                            origin,
-                            cursor_start: cursor_position(),
-                            pointer_start: pointer,
-                            pointer_latest: pointer,
-                            last_pos: Some(origin),
-                            is_touch,
-                            cursor_tracking: false,
-                        });
-                        *control_flow =
-                            ControlFlow::WaitUntil(std::time::Instant::now() + DRAG_TICK);
-                    }
-                    "dragMove" => {
-                        if let Some(state) = drag_state.as_mut() {
-                            if let Some(point) = msg_point(&msg)
-                                .filter(|p| p.x != 0 || p.y != 0)
-                            {
-                                state.pointer_latest = Some(point);
-                                if state.pointer_start.is_none() {
-                                    state.pointer_start = Some(point);
-                                }
-                            }
-                        }
-                    }
-                    "dragEnd" => {
-                        drag_state = None;
-                        *control_flow = ControlFlow::Wait;
+                    "ready" => {
+                        window.set_visible(true);
+                        sync_webview_bounds(&window, &webview);
                     }
                     "minimize" => window.set_minimized(true),
                     "close" => *control_flow = ControlFlow::Exit,
+                    "copyText" => {
+                        let text = msg.get("text").and_then(Value::as_str).unwrap_or("");
+                        let ok = copy_to_clipboard(text);
+                        reply(&webview, &id, json!({ "ok": ok }));
+                    }
                     "pin" => {
                         pinned = !pinned;
                         window.set_always_on_top(pinned);
@@ -427,7 +327,12 @@ fn main() -> wry::Result<()> {
                         let scale = requested.clamp(MIN_SCALE, max);
                         window.set_inner_size(LogicalSize::new(FACE_W * scale, FACE_H * scale));
                         center_on_screen(&window);
-                        reply(&webview, &id, json!({ "scale": scale, "min": MIN_SCALE, "max": max }));
+                        sync_webview_bounds(&window, &webview);
+                        reply(
+                            &webview,
+                            &id,
+                            json!({ "scale": scale, "min": MIN_SCALE, "max": max }),
+                        );
                     }
                     "log" => {
                         #[cfg(debug_assertions)]
@@ -442,6 +347,24 @@ fn main() -> wry::Result<()> {
     });
 }
 
+fn sync_webview_bounds(window: &Window, webview: &wry::WebView) {
+    let size = window.inner_size();
+    let _ = webview.set_bounds(wry::Rect {
+        position: PhysicalPosition::new(0, 0).into(),
+        size: size.into(),
+    });
+    #[cfg(target_os = "windows")]
+    {
+        use tao::platform::windows::WindowExtWindows;
+        use windows_sys::Win32::Foundation::HWND;
+        use windows_sys::Win32::Graphics::Gdi::InvalidateRect;
+        let hwnd = window.hwnd() as HWND;
+        unsafe {
+            InvalidateRect(hwnd, std::ptr::null(), 1);
+        }
+    }
+}
+
 fn reply(webview: &wry::WebView, id: &Value, payload: Value) {
     let mut value = payload;
     if let Some(obj) = value.as_object_mut() {
@@ -452,47 +375,48 @@ fn reply(webview: &wry::WebView, id: &Value, payload: Value) {
 }
 
 #[cfg(target_os = "windows")]
-fn cursor_position() -> Option<PhysicalPosition<i32>> {
-    use windows_sys::Win32::Foundation::POINT;
-    use windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos;
-
-    let mut point = POINT { x: 0, y: 0 };
-    if unsafe { GetCursorPos(&mut point) } == 0 {
-        return None;
-    }
-    Some(PhysicalPosition::new(point.x, point.y))
-}
-
-#[cfg(not(target_os = "windows"))]
-fn cursor_position() -> Option<PhysicalPosition<i32>> {
-    None
-}
-
-#[cfg(target_os = "windows")]
-fn move_window_to(window: &Window, x: i32, y: i32) {
-    use tao::platform::windows::WindowExtWindows;
-    use windows_sys::Win32::Foundation::HWND;
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
+fn copy_to_clipboard(text: &str) -> bool {
+    use windows_sys::Win32::Foundation::GlobalFree;
+    use windows_sys::Win32::System::DataExchange::{
+        CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
+    };
+    use windows_sys::Win32::System::Memory::{
+        GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock,
     };
 
-    let hwnd = window.hwnd() as HWND;
+    const CF_UNICODETEXT: u32 = 13;
+    let wide: Vec<u16> = text.encode_utf16().chain(Some(0)).collect();
+    let bytes = wide.len() * 2;
     unsafe {
-        SetWindowPos(
-            hwnd,
-            std::ptr::null_mut(),
-            x,
-            y,
-            0,
-            0,
-            SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE,
-        );
+        if OpenClipboard(std::ptr::null_mut()) == 0 {
+            return false;
+        }
+        EmptyClipboard();
+        let mem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+        if mem.is_null() {
+            CloseClipboard();
+            return false;
+        }
+        let ptr = GlobalLock(mem) as *mut u16;
+        if ptr.is_null() {
+            GlobalFree(mem);
+            CloseClipboard();
+            return false;
+        }
+        std::ptr::copy_nonoverlapping(wide.as_ptr(), ptr, wide.len());
+        GlobalUnlock(mem);
+        let ok = !SetClipboardData(CF_UNICODETEXT, mem).is_null();
+        if !ok {
+            GlobalFree(mem);
+        }
+        CloseClipboard();
+        ok
     }
 }
 
 #[cfg(not(target_os = "windows"))]
-fn move_window_to(window: &Window, x: i32, y: i32) {
-    window.set_outer_position(PhysicalPosition::new(x, y));
+fn copy_to_clipboard(_text: &str) -> bool {
+    false
 }
 
 #[cfg(target_os = "windows")]
@@ -500,7 +424,7 @@ fn work_area(window: &Window) -> Option<(i32, i32, i32, i32)> {
     use tao::platform::windows::WindowExtWindows;
     use windows_sys::Win32::Foundation::HWND;
     use windows_sys::Win32::Graphics::Gdi::{
-        MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow, GetMonitorInfoW,
+        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
     };
 
     let hwnd = window.hwnd() as HWND;
