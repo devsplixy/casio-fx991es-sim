@@ -1795,20 +1795,20 @@
       const step = engShift > 0 ? engShift - 1 : engShift;
       const exp = Math.floor(Math.log10(Math.abs(val)) / 3) * 3 + step * 3;
       if (exp === 0) return applySep(String(cleanFloat(val)));
-      return `${applySep(String(cleanFloat(val / Math.pow(10, exp))))}×10<sup>${applySep(String(exp))}</sup>`;
+      return `${applySep(String(cleanFloat(val / Math.pow(10, exp))))}<span class="sci-ten">×10</span><sup>${applySep(String(exp))}</sup>`;
     }
     if (settings.numFmt === 'Fix') return applySep(val.toFixed(settings.fmtDigits));
     if (settings.numFmt === 'Sci') {
       const digits = settings.fmtDigits === 0 ? 9 : settings.fmtDigits - 1;
       const [m, e] = val.toExponential(digits).split('e');
-      return `${applySep(m)}×10<sup>${applySep(String(Number(e)))}</sup>`;
+      return `${applySep(m)}<span class="sci-ten">×10</span><sup>${applySep(String(Number(e)))}</sup>`;
     }
     const lowThresh = settings.normMode === 2 ? 1e-9 : 1e-2;
     const abs = Math.abs(val);
     if (abs !== 0 && (abs < lowThresh || abs >= 1e10)) {
       const [m, e] = val.toExponential(9).split('e');
       const cleanM = m.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '');
-      return `${applySep(cleanM)}×10<sup>${applySep(String(Number(e)))}</sup>`;
+      return `${applySep(cleanM)}<span class="sci-ten">×10</span><sup>${applySep(String(Number(e)))}</sup>`;
     }
     return applySep(Number(val.toPrecision(10)).toString());
   }
