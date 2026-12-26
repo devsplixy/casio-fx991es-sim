@@ -777,11 +777,12 @@
     el.style.fontSize = '';
     if (!maxW || maxW <= 0) return;
     const inner = el.firstElementChild || el;
+    if (!inner.textContent.trim()) return;
     let size = parseFloat(getComputedStyle(el).fontSize) || 16.5;
     // shrink til it fits both ways so big answers or tall fractions never get chopped
     const overflows = () => {
-      const wOver = el.scrollWidth > maxW + 0.5 || inner.scrollWidth > maxW + 0.5;
-      const hOver = maxH > 0 && (el.scrollHeight > maxH + 0.5 || inner.scrollHeight > maxH + 0.5);
+      const wOver = el.scrollWidth > el.clientWidth + 0.5 || inner.scrollWidth > maxW + 0.5;
+      const hOver = maxH > 0 && inner.offsetHeight > maxH + 0.5;
       const bOver = bodyBox && bodyBox.clientHeight > 0 && bodyBox.scrollHeight > bodyBox.clientHeight + 0.5;
       return wOver || hOver || bOver;
     };
@@ -795,7 +796,7 @@
     const el = dom.res;
     const body = document.getElementById('lcdBody');
     const maxW = el.clientWidth - 2;
-    const maxH = body ? Math.max(20, body.clientHeight - dom.exprWrap.offsetHeight) : 0;
+    const maxH = body ? Math.max(24, body.clientHeight - dom.exprWrap.offsetHeight) : 0;
     fitAnswerEl(el, maxW, maxH, 6.5, body);
   }
 
