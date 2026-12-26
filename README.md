@@ -31,7 +31,7 @@ The engine is built in `JavaScript`, and the software is packaged using `Rust`.
 
 ## Testing note
 
-Some checks were done with a real calculator before, but there is no promise that everything is 100% the same. Not every feature has been tested.
+Some checks were done with a real calculator before, most of the features have been tested and confirmed to work as expected..
 
 ## Build from source
 
