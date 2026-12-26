@@ -1,6 +1,6 @@
 <h1><img src="assets/app.ico" width="24" height="24"> CASIO FX-991ES PLUS Simulator</h1>
 
-<img src="docs/calculator.png" width="273" height="568">
+<img src="docs/calculator.png?v=2" width="379" height="568">
 
 Windows simulator of the CASIO fx-991ES PLUS (2nd Edition).
 
@@ -13,7 +13,7 @@ The engine is built in `JavaScript`, and the software is packaged using `Rust`.
 ## Requirements
 
 - Windows 10 or 11
-- WebView2 Runtime
+- <a href="https://developer.microsoft.com/en-us/microsoft-edge/webview2">WebView2 Runtime</a>
 
 ## Releases
 
@@ -31,7 +31,7 @@ The engine is built in `JavaScript`, and the software is packaged using `Rust`.
 
 ## Testing note
 
-Some checks were done with a real calculator before, most of the features have been tested and confirmed to work as expected..
+Some checks were done with a real calculator before, most of the features have been tested and confirmed to work as expected.
 
 ## Build from source
 
