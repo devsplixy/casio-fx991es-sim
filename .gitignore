@@ -1,11 +1,11 @@
-# Ignore everything by default
+# Ignore everything by default (just easier to whitelist than to blacklist)
 *
 
-# Allow Git to traverse directories (except Rust's build folder)
+# Allowing Git to traverse directories
 !*/
 target/
 
-# Allow specific root files
+# Allowing specific root files
 !.gitignore
 !Cargo.lock
 !Cargo.toml
@@ -14,7 +14,7 @@ target/
 !TERMS.md
 !build.rs
 
-# Allow specific folders and everything inside them
+# Allowging specific folders and everything inside them
 !assets/**
 !docs/**
 !src/**
