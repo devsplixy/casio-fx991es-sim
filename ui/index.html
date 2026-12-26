@@ -53,7 +53,9 @@
             <div class="lcd-res-line" id="lcd-res"></div>
           </div>
           <div id="lcd-overlay" class="lcd-overlay hidden"></div>
+          <div id="lcd-copied" class="lcd-copied" aria-live="polite">Copied</div>
         </div>
+        <div class="lcd-glass-overlay" aria-hidden="true"></div>
       </div>
 
       <div class="control-zone">
@@ -116,7 +118,7 @@
         </div>
 
         <div class="sci-cell">
-          <div class="sub-label lbl-gold">Σ</div>
+          <div class="sub-label lbl-gold">Σ<span class="box-solid" style="width:3.2px;height:3.2px;margin-left:0.5px;"></span></div>
           <button type="button" class="sci-btn corner-tr" data-key="LOGB">
             <span style="display:flex;align-items:center;font-size:11px;letter-spacing:-0.04em;">
               log<sub style="display:inline-block;width:3.5px;height:3.5px;background:#fff;margin:0 1px;transform:translateY(3px);"></sub><span style="display:inline-block;width:4.5px;height:5.5px;border:1px solid #fff;margin-left:0.5px;"></span>
@@ -145,15 +147,20 @@
         </div>
 
         <div class="sci-cell">
-          <div class="sub-label sub-between">
-            <span class="lbl-gold" style="font-size:7.8px;">³√<span class="box-solid" style="width:3.5px;height:3.5px;"></span></span>
-            <span class="lbl-pink" style="display:inline-flex;flex-direction:column;align-items:center;line-height:1;">
-              <span style="width:5px;height:1px;background:currentColor;margin-bottom:1px;"></span>
-              <span class="box-solid" style="width:4px;height:4px;"></span>
+          <div class="sub-label">
+            <span class="lbl-gold" style="display:inline-flex;align-items:center;">
+              <svg width="17" height="10" viewBox="0 0 17 10" fill="none" aria-hidden="true">
+                <text x="0" y="5.4" fill="currentColor" font-size="5.6" font-family="sans-serif" font-weight="700">3</text>
+                <path d="M3.4 6.2 L5.1 6.2 L6.6 9.1 L9.2 1.2 L16.4 1.2" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round"/>
+                <rect x="10.4" y="3.2" width="4.4" height="4.8" fill="currentColor"/>
+              </svg>
             </span>
           </div>
-          <button type="button" class="sci-btn" data-key="SQRT">
-            <span style="display:flex;align-items:center;font-size:11px;">√<span class="box-solid" style="width:5px;height:5px;margin-left:1px;border-top:1px solid #fff;"></span></span>
+          <button type="button" class="sci-btn" data-key="SQRT" aria-label="Square root">
+            <svg width="19" height="13" viewBox="0 0 19 13" fill="none" aria-hidden="true">
+              <path d="M1.4 7.6 L3.6 7.6 L5.9 11.4 L9.3 1.8 L17.6 1.8" stroke="#f4f6fa" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="10.5" y="4.2" width="5.4" height="6.0" fill="#f4f6fa"/>
+            </svg>
           </button>
         </div>
 
@@ -166,7 +173,13 @@
 
         <div class="sci-cell">
           <div class="sub-label sub-between">
-            <span class="lbl-gold" style="font-size:7.8px;"><sup>x</sup>√<span class="box-hollow" style="width:3.5px;height:3.5px;"></span></span>
+            <span class="lbl-gold" style="display:inline-flex;align-items:center;">
+              <svg width="17" height="10" viewBox="0 0 17 10" fill="none" aria-hidden="true">
+                <rect x="0.6" y="0.9" width="3.3" height="3.5" fill="currentColor"/>
+                <path d="M3.6 6.2 L5.1 6.2 L6.6 9.1 L9.2 1.2 L16.4 1.2" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round"/>
+                <rect x="10.6" y="3.3" width="4.2" height="4.6" stroke="currentColor" stroke-width="0.95"/>
+              </svg>
+            </span>
             <span class="lbl-blue">HEX</span>
           </div>
           <button type="button" class="sci-btn" data-key="POW">
@@ -185,27 +198,27 @@
         </div>
 
         <div class="sci-cell">
-          <div class="sub-label sub-between"><span class="lbl-gold">∠</span><span class="lbl-pink">A</span></div>
+          <div class="sub-label sub-between"><span class="lbl-gold">∠</span><span class="lbl-pink hex-tag">A</span></div>
           <button type="button" class="sci-btn" data-key="NEG">(−)</button>
         </div>
 
         <div class="sci-cell">
           <div class="sub-label sub-between">
             <span class="lbl-gold" style="font-size:7.8px;">←</span>
-            <span class="lbl-pink">B</span>
+            <span class="lbl-pink hex-tag">B</span>
           </div>
           <button type="button" class="sci-btn" style="letter-spacing:-0.04em;font-size:11px;" data-key="DMS">° ’ ’’</button>
         </div>
 
         <div class="sci-cell">
-          <div class="sub-label sub-between"><span class="lbl-gold">Abs</span><span class="lbl-pink">C</span></div>
+          <div class="sub-label sub-between"><span class="lbl-gold">Abs</span><span class="lbl-pink hex-tag">C</span></div>
           <button type="button" class="sci-btn" data-key="HYP">hyp</button>
         </div>
 
         <div class="sci-cell">
           <div class="sub-label sub-between">
             <span class="lbl-gold" style="font-size:7.8px;">sin⁻¹</span>
-            <span class="lbl-pink">D</span>
+            <span class="lbl-pink hex-tag">D</span>
           </div>
           <button type="button" class="sci-btn" data-key="SIN">sin</button>
         </div>
@@ -213,7 +226,7 @@
         <div class="sci-cell">
           <div class="sub-label sub-between">
             <span class="lbl-gold" style="font-size:7.8px;">cos⁻¹</span>
-            <span class="lbl-pink">E</span>
+            <span class="lbl-pink hex-tag">E</span>
           </div>
           <button type="button" class="sci-btn" data-key="COS">cos</button>
         </div>
@@ -221,7 +234,7 @@
         <div class="sci-cell">
           <div class="sub-label sub-between">
             <span class="lbl-gold" style="font-size:7.8px;">tan⁻¹</span>
-            <span class="lbl-pink">F</span>
+            <span class="lbl-pink hex-tag">F</span>
           </div>
           <button type="button" class="sci-btn" data-key="TAN">tan</button>
         </div>
@@ -360,7 +373,7 @@
             <span class="lbl-gold" style="font-size:7.8px;">Ran#</span>
             <span class="lbl-pink" style="font-size:7.8px;">RanInt</span>
           </div>
-          <button type="button" class="num-btn" style="font-size:21px;line-height:1;" data-key="DOT">•</button>
+          <button type="button" class="num-btn" style="font-size:14px;line-height:1;" data-key="DOT">•</button>
         </div>
 
         <div class="num-cell">
@@ -376,7 +389,6 @@
         <div class="num-cell">
           <div class="sub-label drg-label">
             <span class="lbl-gold drg-main" data-shift-key="ANS" title="SHIFT + DRG►">DRG►</span>
-            <span class="lbl-pink drg-preans">PreAns</span>
           </div>
           <button type="button" class="num-btn" style="font-size:18px;font-weight:400;" data-key="ANS">Ans</button>
         </div>
