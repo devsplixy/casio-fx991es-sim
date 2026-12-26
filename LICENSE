@@ -2,7 +2,7 @@ FX-991ES PLUS Simulator - Source-Available Non-Commercial License
 
 Copyright (c) 2026 devsplixy
 
-Permission is granted to any person who owns a physical CASIO fx-991ES PLUS (2nd Edition) calculator to use, study, modify, and share the source code and compiled software for personal, non-commercial purposes, subject to the conditions below.
+Permission is granted to any person to use, study, modify, and share the source code and compiled software for personal, non-commercial purposes, subject to the conditions below.
 
 Conditions:
 
@@ -10,7 +10,7 @@ Conditions:
 
 2. This is a simulation, not an emulator. The software contains no real CASIO ROM or firmware. All calculator functions were written in code.
 
-3. The user must own the physical CASIO fx-991ES PLUS (2nd Edition) calculator.
+3. You do not need to own a physical CASIO fx-991ES PLUS (2nd Edition) calculator to use this software, and no physical calculator ownership check is required.
 
 4. This project is not affiliated with, endorsed by, or sponsored by CASIO Computer Co., Ltd.
 
