@@ -130,6 +130,7 @@
     expr: document.getElementById('lcd-expr'),
     res: document.getElementById('lcd-res'),
     overlay: document.getElementById('lcd-overlay'),
+    copied: document.getElementById('lcd-copied'),
     indS: document.getElementById('ind-s'),
     indA: document.getElementById('ind-a'),
     indM: document.getElementById('ind-m'),
@@ -536,13 +537,22 @@
 
   let overlayFadeTimer = null;
   let overlayFadeToken = 0;
-  let lastOverlayType = 'none';
+  let lastOverlayKey = 'none';
+
+  function overlayPageKey(ov) {
+    if (!ov) return 'none';
+    if (ov.type === 'menu') return `menu:${ov.title}:${ov.page || 0}`;
+    if (ov.type === 'prompt') return `prompt:${ov.title}:${ov.label}`;
+    if (ov.type === 'grid') return `grid:${ov.kind}:${ov.title}`;
+    if (ov.type === 'eqnRes' || ov.type === 'matRes' || ov.type === 'vctRes') return `ans:${ov.type}`;
+    return ov.type;
+  }
 
   function renderOverlay() {
-    const before = lastOverlayType;
+    const before = lastOverlayKey;
     renderOverlayBody();
-    const after = state.overlay ? (state.overlay.type === 'menu' ? 'menu' : 'other') : 'none';
-    lastOverlayType = after;
+    const after = overlayPageKey(state.overlay);
+    lastOverlayKey = after;
     if (state.bootOff || state.isPoweringOff) return;
     if (before === after) return;
     overlayFadeToken++;
@@ -550,12 +560,13 @@
     clearTimeout(overlayFadeTimer);
     const ovEl = dom.overlay;
     ovEl.classList.remove('overlay-fade-in', 'overlay-fade-out');
-    if (after === 'menu') {
+    // page-to-page transitions fade like the real lcd, but answers snap in immediately
+    if (after !== 'none' && !after.startsWith('ans:')) {
       void ovEl.offsetWidth;
       ovEl.classList.add('overlay-fade-in');
       return;
     }
-    if (after === 'none') {
+    if (after === 'none' && !before.startsWith('ans:')) {
       ovEl.classList.add('overlay-fade-out');
       overlayFadeTimer = setTimeout(function () {
         if (token !== overlayFadeToken) return;
@@ -564,8 +575,6 @@
         ovEl.classList.remove('overlay-fade-out');
       }, 130);
     }
-    
-    
   }
 
   function renderOverlayBody() {
@@ -584,7 +593,7 @@
     const hidesStatus = Boolean(ov && ['menu', 'off', 'error', 'contrast', 'size'].includes(ov.type));
     dom.lcd.classList.toggle('overlay-open', hidesStatus);
     if (!ov) {
-      if (lastOverlayType === 'menu') return;
+      if (lastOverlayKey !== 'none' && !lastOverlayKey.startsWith('ans:')) return;
       dom.overlay.classList.add('hidden');
       dom.overlay.innerHTML = '';
       return;
@@ -778,18 +787,27 @@
     if (!maxW || maxW <= 0) return;
     const inner = el.firstElementChild || el;
     if (!inner.textContent.trim()) return;
-    let size = parseFloat(getComputedStyle(el).fontSize) || 16.5;
-    // shrink til it fits both ways so big answers or tall fractions never get chopped
+    const baseSize = parseFloat(getComputedStyle(el).fontSize) || 16.5;
+    // binary search fits in ~5 steps so there's zero layout thrash
     const overflows = () => {
       const wOver = el.scrollWidth > el.clientWidth + 0.5 || inner.scrollWidth > maxW + 0.5;
       const hOver = maxH > 0 && inner.offsetHeight > maxH + 0.5;
       const bOver = bodyBox && bodyBox.clientHeight > 0 && bodyBox.scrollHeight > bodyBox.clientHeight + 0.5;
       return wOver || hOver || bOver;
     };
-    while (overflows() && size > minSize) {
-      size = Math.max(minSize, +(size - 0.5).toFixed(2));
-      el.style.fontSize = `${size}px`;
+    if (!overflows()) return;
+    let lo = minSize, hi = baseSize, best = minSize;
+    for (let i = 0; i < 6; i++) {
+      const mid = Math.floor(((lo + hi) / 2) * 2) / 2;
+      el.style.fontSize = `${mid}px`;
+      if (overflows()) {
+        hi = mid;
+      } else {
+        best = mid;
+        lo = mid;
+      }
     }
+    el.style.fontSize = `${best}px`;
   }
 
   function fitResultLine() {
@@ -841,6 +859,71 @@
       dom.expr.innerHTML = '';
       dom.res.innerHTML = '';
     }
+    dom.lcd.classList.toggle('has-answer', Boolean(getCopyableAnswer()));
+  }
+
+  function serializeAnswerNode(node) {
+    if (!node) return '';
+    if (node.nodeType === 3) return node.textContent;
+    if (node.nodeType !== 1) return '';
+    if (node.classList.contains('m-frac')) {
+      const num = serializeAnswerNode(node.querySelector('.m-num')).trim();
+      const den = serializeAnswerNode(node.querySelector('.m-den')).trim();
+      const n = /[+\-−]/.test(num.slice(1)) ? `(${num})` : num;
+      const d = /[+\-−]/.test(den.slice(1)) ? `(${den})` : den;
+      return `${n}/${d}`;
+    }
+    if (node.classList.contains('m-sqrt')) {
+      const body = serializeAnswerNode(node.querySelector('.m-sqrt-body')).trim();
+      return `√${body.length > 1 && /[^0-9.]/.test(body) ? `(${body})` : body}`;
+    }
+    if (node.tagName === 'SUP') {
+      return `^${node.textContent.trim()}`;
+    }
+    let out = '';
+    for (const ch of node.childNodes) out += serializeAnswerNode(ch);
+    return out;
+  }
+
+  function getCopyableAnswer() {
+    if (state.bootOff || state.isPoweringOff) return '';
+    if (!state.overlay && state.resultObj) {
+      if (state.resultObj.kind === 'base') {
+        return E.formatBaseN(state.resultObj.value, state.resultObj.base).replace(/−/g, '-');
+      }
+      const raw = serializeAnswerNode(dom.res).replace(/\s+/g, ' ').trim();
+      return raw.replace(/−/g, '-');
+    }
+    if (state.overlay && state.overlay.type === 'eqnRes') {
+      const item = state.overlay.results[state.overlay.idx];
+      if (!item || (item.num === undefined && !item.cmplx && !item.sym)) return '';
+      const box = dom.overlay.querySelector('.eqn-res-val');
+      if (!box) return '';
+      return serializeAnswerNode(box).replace(/\s+/g, ' ').trim().replace(/−/g, '-');
+    }
+    return '';
+  }
+
+  let copiedTimer = null;
+  function showCopiedToast() {
+    if (!dom.copied) return;
+    clearTimeout(copiedTimer);
+    dom.copied.classList.add('show');
+    copiedTimer = setTimeout(() => {
+      dom.copied.classList.remove('show');
+    }, 1050);
+  }
+
+  function copyCurrentAnswer() {
+    const text = getCopyableAnswer();
+    if (!text) return;
+    if (window.casioWindow && window.casioWindow.copyText) {
+      window.casioWindow.copyText(text);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
+    showCopiedToast();
   }
 
   
@@ -849,7 +932,7 @@
     const vh = window.innerHeight || DESIGN_H;
     const fit = Math.min(vw / DESIGN_W, vh / DESIGN_H);
     const scale = Math.round(Math.max(fit, 0.1) * 1000) / 1000;
-    dom.scaleRoot.style.transform = `scale(${scale})`;
+    dom.scaleRoot.style.transform = Math.abs(scale - 1) < 0.002 ? 'none' : `scale(${scale})`;
     return scale;
   }
 
@@ -2275,6 +2358,8 @@
     onActivate(btn, () => handleKey(btn.getAttribute('data-key')), true);
   });
 
+  onActivate(dom.lcd, () => copyCurrentAnswer(), false);
+
   
   dom.solar.addEventListener('pointerenter', (e) => {
     if (e.pointerType !== 'touch' && !state.isPoweringOff) dom.lcd.classList.add('solar-dim');
@@ -2331,14 +2416,19 @@
 
   
   async function init() {
+    if (document.fonts && document.fonts.ready) {
+      try { await document.fonts.ready; } catch {}
+    }
     if (window.casioWindow) {
       try {
         state.scaleLimits = await window.casioWindow.getLimits();
-        await applyScale(state.settings.scale);
       } catch {}
     }
     fitRootToViewport();
     render();
+    requestAnimationFrame(() => {
+      if (window.casioWindow && window.casioWindow.ready) window.casioWindow.ready();
+    });
   }
 
   document.querySelectorAll('[data-shift-key]').forEach((el) => {
