@@ -2360,51 +2360,14 @@
 
 
 (function () {
-  var gate = document.getElementById('ownership-gate');
-  if (!gate) return;
-  var yes = gate.querySelector('[data-ownership="yes"]');
-  var no = gate.querySelector('[data-ownership="no"]');
-
-  function openLid() {
-    var cover = document.getElementById('calc-cover');
-    gate.classList.add('hidden');
-    if (!cover || cover.classList.contains('lid-open')) return;
-    
+  var cover = document.getElementById('calc-cover');
+  if (!cover || cover.classList.contains('lid-open')) return;
+  requestAnimationFrame(function () {
     requestAnimationFrame(function () {
-      requestAnimationFrame(function () {
-        setTimeout(function () {
-          cover.classList.add('lid-open');
-          setTimeout(function () { cover.remove(); }, 2000);
-        }, 300);
-      });
+      setTimeout(function () {
+        cover.classList.add('lid-open');
+        setTimeout(function () { cover.remove(); }, 2000);
+      }, 300);
     });
-  }
-
-  async function confirmOwnership() {
-    if (window.casioWindow && window.casioWindow.setOwnership) {
-      try { await window.casioWindow.setOwnership(); } catch (e) {}
-    }
-    openLid();
-  }
-
-  function declineOwnership() {
-    if (window.casioWindow && window.casioWindow.close) window.casioWindow.close();
-    else window.close();
-  }
-
-  yes.addEventListener('pointerup', function (e) {
-    if (!e.isTrusted || e.button > 0) return;
-    confirmOwnership();
   });
-  no.addEventListener('pointerup', function (e) {
-    if (!e.isTrusted || e.button > 0) return;
-    declineOwnership();
-  });
-
-  
-  yes.blur();
-  no.blur();
-
-  if (window.__casioOwnershipConfirmed === true) openLid();
-  else gate.classList.remove('hidden');
 })();

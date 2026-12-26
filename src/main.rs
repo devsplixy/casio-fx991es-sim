@@ -216,19 +216,10 @@ fn drag_delta(
     Some((to.x - from.x, to.y - from.y))
 }
 
-fn ownership_preconfirmed() -> bool {
-    cfg!(feature = "installed")
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{drag_delta, ownership_preconfirmed};
+    use super::drag_delta;
     use tao::dpi::PhysicalPosition;
-
-    #[test]
-    fn ownership_preconfirmation_matches_build_feature() {
-        assert_eq!(ownership_preconfirmed(), cfg!(feature = "installed"));
-    }
 
     #[test]
     fn drag_delta_is_relative_to_the_anchor() {
@@ -248,13 +239,6 @@ fn main() -> wry::Result<()> {
 
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
-
-    #[cfg(feature = "installed")]
-    let ownership_confirmed = ownership_preconfirmed();
-
-    #[cfg(not(feature = "installed"))]
-    let ownership_confirmed = ownership_preconfirmed()
-        || storage::read("Ownership").as_deref() == Some("1");
 
     let settings = storage::read("Settings")
         .and_then(|s| serde_json::from_str::<Value>(&s).ok())
@@ -299,9 +283,7 @@ fn main() -> wry::Result<()> {
     ));
     center_on_screen(&window);
 
-    let state_script = format!(
-        "window.__casioOwnershipConfirmed={ownership_confirmed}; window.__casioSettings={settings};"
-    );
+    let state_script = format!("window.__casioSettings={settings};");
 
     let html = include_str!("../ui/index.html")
         .replace("/*__STATE__*/", &state_script)
@@ -421,14 +403,6 @@ fn main() -> wry::Result<()> {
                     "fit" | "reset" => {
                         window.set_inner_size(LogicalSize::new(FACE_W, FACE_H));
                         center_on_screen(&window);
-                    }
-                    "getOwnership" => {
-                        let confirmed = storage::read("Ownership").as_deref() == Some("1");
-                        reply(&webview, &id, json!({ "confirmed": confirmed }));
-                    }
-                    "setOwnership" => {
-                        storage::write("Ownership", "1");
-                        reply(&webview, &id, json!({ "ok": true }));
                     }
                     "getSettings" => {
                         let settings = storage::read("Settings")

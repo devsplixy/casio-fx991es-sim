@@ -32,14 +32,6 @@
   window.casioWindow = {
     minimize: function () { post({ cmd: 'minimize' }); },
     close: function () { post({ cmd: 'close' }); },
-    getOwnership: function () {
-      return call({ cmd: 'getOwnership' }, 500).then(function (r) {
-        return { confirmed: !!(r && r.confirmed) };
-      });
-    },
-    setOwnership: function () {
-      return call({ cmd: 'setOwnership' }, 500);
-    },
     getSettings: function () {
       return call({ cmd: 'getSettings' }).then(function (r) {
         return r && r.settings && typeof r.settings === 'object' ? r.settings : {};
@@ -82,7 +74,6 @@
       target.closest('button') ||
       target.closest('[data-key]') ||
       target.closest('[data-shift-key]') ||
-      target.closest('#ownership-gate') ||
       target.closest('#calc-cover')
     );
   }
