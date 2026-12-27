@@ -1573,7 +1573,7 @@
       app-region: drag;
       -webkit-app-region: drag;
       margin: -10px -14px 4px -14px;
-      padding: 10px 16px 0 16px;
+      padding: 14px 16px 0 16px;
       cursor: grab;
     }
     .solar-bezel,
@@ -1601,7 +1601,8 @@
     }
     .solar-bezel {
       width: 146px;
-      height: 41px;
+      height: 49px;
+      margin-top: -6px;
       border-radius: 7px;
       padding: 3.5px;
     }
