@@ -932,7 +932,8 @@
     const vh = window.innerHeight || DESIGN_H;
     const fit = Math.min(vw / DESIGN_W, vh / DESIGN_H);
     const scale = Math.round(Math.max(fit, 0.1) * 1000) / 1000;
-    dom.scaleRoot.style.transform = Math.abs(scale - 1) < 0.002 ? 'none' : `scale(${scale})`;
+    dom.scaleRoot.style.transform = 'none';
+    dom.scaleRoot.style.zoom = Math.abs(scale - 1) < 0.002 ? '' : String(scale);
     return scale;
   }
 

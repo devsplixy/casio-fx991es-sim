@@ -1163,8 +1163,8 @@
       transform-origin: center center;
     }
     .calc-outer {
-      transform: scale(1.1375);
-      transform-origin: top left;
+      zoom: 1.1375;
+      transform: none;
     }
     .lbl-blue { color: #6aa9df; }
 
@@ -1886,9 +1886,12 @@
     .m-int-sym { font-size: 1.9em; line-height: 0.8; }
     .m-int-lims { min-height: 26px; }
     .sci-btn, .num-btn, .round-metal-btn {
-      will-change: transform;
-      backface-visibility: hidden;
       transition: transform 0.05s ease, box-shadow 0.05s ease;
+    }
+    .sci-btn svg, .sub-label svg {
+      display: block;
+      overflow: visible;
+      shape-rendering: geometricPrecision;
     }
     .sci-btn.is-pressed,
     .num-btn.is-pressed,
