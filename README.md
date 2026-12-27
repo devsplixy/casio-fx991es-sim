@@ -25,7 +25,7 @@ Built in `JavaScript` + `Rust`.
 - Numbers and Numpad-Numbers both work.
 - `ON` to turn the calculator on, `SHIFT` + `AC` closes the calculator.
 - Arrow keys work.
-- You can change the size and contrast in `SHIFT` + `SETUP`.
+- You can change the size in `SHIFT` + `SETUP` then `DOWN_ARROW` (contrast currently unchangable).
 - You can drag the calculator around the screen.
 - When you close the app, it does not leave WebView2 or runtime files behind.
 
