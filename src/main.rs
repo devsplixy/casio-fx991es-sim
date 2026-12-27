@@ -207,7 +207,14 @@ fn main() -> wry::Result<()> {
     #[cfg(target_os = "windows")]
     {
         use tao::platform::windows::WindowExtWindows;
+        use windows_sys::Win32::Foundation::HWND;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GCLP_HBRBACKGROUND, SetClassLongPtrW};
         window.set_undecorated_shadow(false);
+        let hwnd = window.hwnd() as HWND;
+        unsafe {
+            // null background brush so gdi can never paint a white corner on transparent hwnd
+            SetClassLongPtrW(hwnd, GCLP_HBRBACKGROUND, 0);
+        }
     }
 
     let saved_scale = settings
@@ -256,6 +263,7 @@ fn main() -> wry::Result<()> {
     });
 
     let mut pinned = false;
+    let mut was_minimized = false;
 
     // top bar drag uses native windows app-region: drag via webview2 so pens/touch/mouse all hit real os drag
     event_loop.run(move |event, _, control_flow| {
@@ -272,7 +280,10 @@ fn main() -> wry::Result<()> {
                 ..
             } => {
                 if size.width > 0 && size.height > 0 && !window.is_minimized() {
-                    let _ = webview.set_visible(true);
+                    if was_minimized {
+                        was_minimized = false;
+                        let _ = webview.set_visible(true);
+                    }
                     sync_webview_bounds(&window, &webview);
                 }
             }
@@ -281,7 +292,8 @@ fn main() -> wry::Result<()> {
                 event: WindowEvent::Focused(true),
                 ..
             } => {
-                if !window.is_minimized() {
+                if was_minimized && !window.is_minimized() {
+                    was_minimized = false;
                     let _ = webview.set_visible(true);
                     sync_webview_bounds(&window, &webview);
                 }
@@ -305,6 +317,7 @@ fn main() -> wry::Result<()> {
                         sync_webview_bounds(&window, &webview);
                     }
                     "minimize" => {
+                        was_minimized = true;
                         let _ = webview.set_visible(false);
                         window.set_minimized(true);
                     }
@@ -383,7 +396,7 @@ fn sync_webview_bounds(window: &Window, webview: &wry::WebView) {
         use windows_sys::Win32::Graphics::Gdi::InvalidateRect;
         let hwnd = window.hwnd() as HWND;
         unsafe {
-            InvalidateRect(hwnd, std::ptr::null(), 1);
+            InvalidateRect(hwnd, std::ptr::null(), 0);
         }
     }
 }

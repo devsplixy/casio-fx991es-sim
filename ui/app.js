@@ -2390,6 +2390,10 @@
 
   window.addEventListener('focus', () => {
     dom.lcd.classList.remove('sleeping', 'solar-dim');
+    document.body.classList.remove('is-unfocused');
+  });
+  window.addEventListener('blur', () => {
+    document.body.classList.add('is-unfocused');
   });
 
   

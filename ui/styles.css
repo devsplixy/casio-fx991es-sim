@@ -64,6 +64,13 @@
       overscroll-behavior: none;
     }
 
+    html::-webkit-scrollbar,
+    body::-webkit-scrollbar,
+    ::-webkit-scrollbar-corner {
+      display: none !important;
+      background: transparent !important;
+    }
+
     
     .calc-outer {
       width: 320px;
@@ -1594,6 +1601,18 @@
     .calc-outer {
       border-radius: 25px 25px 29px 29px;
       background: #2c2c2c;
+      border: 1px solid rgba(117, 117, 117, 0.42);
+      background-clip: padding-box;
+      box-shadow:
+        inset 0 0 0 0.5px rgba(255, 255, 255, 0.06),
+        inset 3.5px 0 5px rgba(255, 255, 255, 0.18),
+        inset -3.5px 0 5px rgba(255, 255, 255, 0.16),
+        inset 0 4.5px 7px rgba(255, 255, 255, 0.16),
+        inset 0 -8px 12px rgba(0, 0, 0, 0.92);
+      transition: border-color 0.12s ease;
+    }
+    body.is-unfocused .calc-outer {
+      border-color: rgba(117, 117, 117, 0.22);
     }
     .calc-inner {
       border-radius: 19px 19px 23px 23px;
@@ -1669,6 +1688,9 @@
       top: 13px;
       height: 30px;
       border-radius: 15px;
+      background: #141519;
+      border: 1px solid #0d0e11;
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06);
     }
     .ctrl-slot {
       top: 0.5px;
@@ -1707,7 +1729,7 @@
         );
     }
 
-    /* exact casio 2nd-ed arrow rosette: glossy molded stud bed + bright shield-shaped brushed silver lobes */
+    /* exact casio 2nd-ed arrow rosette: engraved honeycomb hexagon bed + shield-shaped brushed silver lobes */
     .replay-rosette {
       width: 98px;
       height: 80px;
@@ -1716,20 +1738,19 @@
     .replay-cavity-bg {
       width: 78px;
       height: 60px;
-      border-radius: 25px;
-      background: #0a0b0d;
-      box-shadow:
-        0 0 0 1.4px #08090b,
-        0 1px 0 rgba(255, 255, 255, 0.08),
-        inset 0 2.5px 5px rgba(0, 0, 0, 0.98);
+      border-radius: 17px;
+      background: #17181c;
+      box-shadow: 0 0 0 1px #0d0e11;
     }
     .replay-center-web {
       width: 74px;
       height: 56px;
-      border-radius: 23px;
-      background-color: #101114;
-      /* single non-repeating svg of molded glossy black studs so it never tiles or shifts on click */
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='74' height='56' viewBox='0 0 74 56'%3E%3Cdefs%3E%3CradialGradient id='s' cx='45%25' cy='32%25' r='55%25'%3E%3Cstop offset='0%25' stop-color='%23565a62' stop-opacity='0.85'/%3E%3Cstop offset='38%25' stop-color='%2323252a'/%3E%3Cstop offset='78%25' stop-color='%230c0d10'/%3E%3Cstop offset='100%25' stop-color='%23050608'/%3E%3C/radialGradient%3E%3Cpattern id='p' width='9' height='9' patternUnits='userSpaceOnUse' x='1.5' y='1.5'%3E%3Crect x='1' y='1' width='7' height='7' rx='2.4' fill='url(%23s)' stroke='%23040507' stroke-width='0.9'/%3E%3Cpath d='M2.8 2.4h3.4' stroke='%23ffffff' stroke-opacity='0.28' stroke-width='0.8' stroke-linecap='round'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='74' height='56' rx='22' fill='%230a0b0e'/%3E%3Crect width='74' height='56' rx='22' fill='url(%23p)'/%3E%3Crect width='74' height='56' rx='22' fill='none' stroke='%23000000' stroke-opacity='0.75' stroke-width='3'/%3E%3C/svg%3E");
+      border-radius: 15px;
+      border: none;
+      box-shadow: none;
+      background-color: #17181c;
+      /* single non-repeating svg of flat evenly lit honeycomb hexagons with zero inner shadow */
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='74' height='56' viewBox='0 0 74 56'%3E%3Cdefs%3E%3Cpattern id='hex' width='13' height='22.52' patternUnits='userSpaceOnUse' x='1.5' y='1.5'%3E%3Cg fill='%2317181c' stroke='%232e3139' stroke-width='0.65' stroke-linejoin='round'%3E%3Cpolygon points='6.5,0.45 12.6,3.95 12.6,11.05 6.5,14.55 0.4,11.05 0.4,3.95'/%3E%3Cpolygon points='0,11.71 6.1,15.21 6.1,22.31 0,25.81 -6.1,22.31 -6.1,15.21'/%3E%3Cpolygon points='13,11.71 19.1,15.21 19.1,22.31 13,25.81 6.9,22.31 6.9,15.21'/%3E%3Cpolygon points='0,-10.81 6.1,-7.31 6.1,-0.21 0,3.29 -6.1,-0.21 -6.1,-7.31'/%3E%3Cpolygon points='13,-10.81 19.1,-7.31 19.1,-0.21 13,3.29 6.9,-0.21 6.9,-7.31'/%3E%3C/g%3E%3C/pattern%3E%3C/defs%3E%3Crect width='74' height='56' rx='15' fill='%2317181c'/%3E%3Crect width='74' height='56' rx='15' fill='url(%23hex)'/%3E%3C/svg%3E");
       background-size: 74px 56px;
       background-repeat: no-repeat;
       transform: translate(-50%, -50%) translateZ(0);
