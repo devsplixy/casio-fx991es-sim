@@ -2284,7 +2284,7 @@
     const cancelOnDragPx = opts && opts.cancelOnDragPx ? opts.cancelOnDragPx : 0;
 
     el.addEventListener('pointerdown', (e) => {
-      if (e.isPrimary === false || e.button > 0) return;
+      if (e.isPrimary === false || e.button !== 0) return;
       activeId = e.pointerId;
       pressAt = performance.now();
       inside = true;
@@ -2312,7 +2312,7 @@
     }, { passive: true });
 
     el.addEventListener('pointerup', (e) => {
-      if (e.isPrimary === false || e.button > 0) return;
+      if (e.isPrimary === false || e.button !== 0) return;
       const wasActive = activeId === e.pointerId;
       const wasInside = wasActive ? (inside && !dragged) : true;
       const downAt = wasActive ? pressAt : performance.now();
@@ -2367,7 +2367,8 @@
   dom.solar.addEventListener('pointerleave', () => {
     dom.lcd.classList.remove('solar-dim');
   });
-  dom.solar.addEventListener('pointerdown', () => {
+  dom.solar.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
     if (!state.isPoweringOff) dom.lcd.classList.add('solar-dim');
   });
   dom.solar.addEventListener('pointerup', () => {
@@ -2431,12 +2432,6 @@
     });
   }
 
-  document.querySelectorAll('[data-shift-key]').forEach((el) => {
-    onActivate(el, () => {
-      state.shift = true;
-      handleKey(el.getAttribute('data-shift-key'));
-    }, true);
-  });
   render();
   init();
 })();

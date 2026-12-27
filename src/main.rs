@@ -267,6 +267,26 @@ fn main() -> wry::Result<()> {
                 ..
             } => *control_flow = ControlFlow::Exit,
 
+            Event::WindowEvent {
+                event: WindowEvent::Resized(size),
+                ..
+            } => {
+                if size.width > 0 && size.height > 0 && !window.is_minimized() {
+                    let _ = webview.set_visible(true);
+                    sync_webview_bounds(&window, &webview);
+                }
+            }
+
+            Event::WindowEvent {
+                event: WindowEvent::Focused(true),
+                ..
+            } => {
+                if !window.is_minimized() {
+                    let _ = webview.set_visible(true);
+                    sync_webview_bounds(&window, &webview);
+                }
+            }
+
             Event::UserEvent(UserEvent::Show) => {
                 window.set_visible(true);
                 sync_webview_bounds(&window, &webview);
@@ -284,7 +304,10 @@ fn main() -> wry::Result<()> {
                         window.set_visible(true);
                         sync_webview_bounds(&window, &webview);
                     }
-                    "minimize" => window.set_minimized(true),
+                    "minimize" => {
+                        let _ = webview.set_visible(false);
+                        window.set_minimized(true);
+                    }
                     "close" => *control_flow = ControlFlow::Exit,
                     "copyText" => {
                         let text = msg.get("text").and_then(Value::as_str).unwrap_or("");
