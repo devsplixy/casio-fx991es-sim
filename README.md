@@ -1,12 +1,12 @@
 <h1><img src="assets/app.ico" width="24" height="24"> CASIO FX-991ES PLUS Simulator</h1>
 
-<img src="docs/calculator.png?v=2" width="379" height="568">
+<img src="docs/calculator.png?v=3" width="379" height="568">
 
 Windows simulator of the CASIO fx-991ES PLUS (2nd Edition).
 
 This is a simulation, not an emulator. It contains no ROM or firmware; the calculator functions were written in code. You must own the physical calculator to use it.
 
-The engine is built in `JavaScript`, and the software is packaged using `Rust`.
+Built in `JavaScript` + `Rust`.
 
 ⚠️ This project is not affiliated with, endorsed by, or sponsored by CASIO in any way.
 
