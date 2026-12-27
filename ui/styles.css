@@ -1162,11 +1162,14 @@
     
     html, body { align-items: center; justify-content: center; }
     #scale-root {
+      position: relative;
       width: 364px;
       height: 757px;
       flex: 0 0 364px;
       min-width: 364px;
       min-height: 757px;
+      overflow: hidden;
+      border-radius: 28.5px 28.5px 33px 33px;
       transform-origin: center center;
     }
     .calc-outer {
@@ -1379,11 +1382,12 @@
 
     
     #calc-cover {
-      position: fixed; inset: 0; z-index: 10000;
+      position: absolute; inset: 0; z-index: 10000;
       background:
         linear-gradient(180deg, rgba(255,255,255,0.026) 0%, transparent 24%, transparent 76%, rgba(0,0,0,0.24) 100%),
         linear-gradient(180deg, #202125 0%, #17181c 52%, #0e0f12 100%);
-      border-radius: 31px 31px 38px 38px;
+      border-radius: 28.5px 28.5px 33px 33px;
+      border: 1px solid rgba(117, 117, 117, 0.42);
       overflow: hidden; pointer-events: none;
       box-shadow:
         inset 0 1px 0 rgba(255,255,255,0.08),
@@ -1397,7 +1401,7 @@
     }
     #calc-cover::before {
       content: ""; position: absolute; inset: 7px;
-      border-radius: 25px 25px 32px 32px;
+      border-radius: 22px 22px 27px 27px;
       border: 1px solid rgba(255,255,255,0.03);
       box-shadow: inset 0 1px 2px rgba(255,255,255,0.035), inset 0 -1px 2px rgba(0,0,0,0.55);
     }
@@ -1701,10 +1705,18 @@
     }
     .round-metal-btn.is-pressed {
       transform: translateY(1.2px);
+      box-shadow:
+        0 0.5px 1px rgba(0, 0, 0, 0.45),
+        inset 0 1.2px 2px rgba(0, 0, 0, 0.65);
     }
 
     /* brushed-silver metallic buttons & dpad (silver, not blown-out white) */
     .round-metal-btn {
+      border: 0.75px solid rgba(36, 38, 46, 0.9);
+      box-shadow:
+        0 1px 1.6px rgba(0, 0, 0, 0.42),
+        inset 0 1px 0.8px rgba(255, 255, 255, 0.52),
+        inset 0 -1.2px 1.2px rgba(0, 0, 0, 0.6);
       background:
         radial-gradient(circle at 50% 50%, rgba(215, 219, 226, 0.72) 0%, rgba(75, 79, 86, 0.30) 1.5px, transparent 3px),
         conic-gradient(
@@ -1739,7 +1751,7 @@
       width: 78px;
       height: 60px;
       border-radius: 17px;
-      background: #17181c;
+      background: #141519;
       box-shadow: 0 0 0 1px #0d0e11;
     }
     .replay-center-web {
@@ -1748,9 +1760,9 @@
       border-radius: 15px;
       border: none;
       box-shadow: none;
-      background-color: #17181c;
-      /* single non-repeating svg of flat evenly lit honeycomb hexagons with zero inner shadow */
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='74' height='56' viewBox='0 0 74 56'%3E%3Cdefs%3E%3Cpattern id='hex' width='13' height='22.52' patternUnits='userSpaceOnUse' x='1.5' y='1.5'%3E%3Cg fill='%2317181c' stroke='%232e3139' stroke-width='0.65' stroke-linejoin='round'%3E%3Cpolygon points='6.5,0.45 12.6,3.95 12.6,11.05 6.5,14.55 0.4,11.05 0.4,3.95'/%3E%3Cpolygon points='0,11.71 6.1,15.21 6.1,22.31 0,25.81 -6.1,22.31 -6.1,15.21'/%3E%3Cpolygon points='13,11.71 19.1,15.21 19.1,22.31 13,25.81 6.9,22.31 6.9,15.21'/%3E%3Cpolygon points='0,-10.81 6.1,-7.31 6.1,-0.21 0,3.29 -6.1,-0.21 -6.1,-7.31'/%3E%3Cpolygon points='13,-10.81 19.1,-7.31 19.1,-0.21 13,3.29 6.9,-0.21 6.9,-7.31'/%3E%3C/g%3E%3C/pattern%3E%3C/defs%3E%3Crect width='74' height='56' rx='15' fill='%2317181c'/%3E%3Crect width='74' height='56' rx='15' fill='url(%23hex)'/%3E%3C/svg%3E");
+      background-color: #141519;
+      /* single non-repeating svg of flat honeycomb hexagons matching the 4-button pill-track darkness */
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='74' height='56' viewBox='0 0 74 56'%3E%3Cdefs%3E%3Cpattern id='hex' width='13' height='22.52' patternUnits='userSpaceOnUse' x='1.5' y='1.5'%3E%3Cg fill='%23141519' stroke='%23262830' stroke-width='0.65' stroke-linejoin='round'%3E%3Cpolygon points='6.5,0.45 12.6,3.95 12.6,11.05 6.5,14.55 0.4,11.05 0.4,3.95'/%3E%3Cpolygon points='0,11.71 6.1,15.21 6.1,22.31 0,25.81 -6.1,22.31 -6.1,15.21'/%3E%3Cpolygon points='13,11.71 19.1,15.21 19.1,22.31 13,25.81 6.9,22.31 6.9,15.21'/%3E%3Cpolygon points='0,-10.81 6.1,-7.31 6.1,-0.21 0,3.29 -6.1,-0.21 -6.1,-7.31'/%3E%3Cpolygon points='13,-10.81 19.1,-7.31 19.1,-0.21 13,3.29 6.9,-0.21 6.9,-7.31'/%3E%3C/g%3E%3C/pattern%3E%3C/defs%3E%3Crect width='74' height='56' rx='15' fill='%23141519'/%3E%3Crect width='74' height='56' rx='15' fill='url(%23hex)'/%3E%3C/svg%3E");
       background-size: 74px 56px;
       background-repeat: no-repeat;
       transform: translate(-50%, -50%) translateZ(0);

@@ -192,7 +192,9 @@ fn main() -> wry::Result<()> {
     #[cfg(target_os = "windows")]
     {
         use tao::platform::windows::{IconExtWindows, WindowBuilderExtWindows};
-        builder = builder.with_undecorated_shadow(false);
+        builder = builder
+            .with_undecorated_shadow(false)
+            .with_no_redirection_bitmap(true);
         let icon = Icon::from_resource(1, Some(PhysicalSize::new(256, 256)))
             .or_else(|_| Icon::from_resource(1, None));
         if let Ok(icon) = icon {
@@ -389,16 +391,6 @@ fn sync_webview_bounds(window: &Window, webview: &wry::WebView) {
         position: PhysicalPosition::new(0, 0).into(),
         size: size.into(),
     });
-    #[cfg(target_os = "windows")]
-    {
-        use tao::platform::windows::WindowExtWindows;
-        use windows_sys::Win32::Foundation::HWND;
-        use windows_sys::Win32::Graphics::Gdi::InvalidateRect;
-        let hwnd = window.hwnd() as HWND;
-        unsafe {
-            InvalidateRect(hwnd, std::ptr::null(), 0);
-        }
-    }
 }
 
 fn reply(webview: &wry::WebView, id: &Value, payload: Value) {
