@@ -27,7 +27,6 @@ Built in `JavaScript` + `Rust`.
 - Arrow keys work.
 - You can change the size in `SHIFT` + `SETUP` then `DOWN_ARROW` (contrast currently unchangeable).
 - You can drag the calculator around the screen.
-- When you close the app, it does not leave WebView2 or runtime files behind.
 
 ## Testing note
 
